@@ -11,6 +11,8 @@ export function entriesFor(category: Category): FilterEntry[] {
 }
 
 export function urlFilterFor(entry: FilterEntry): string {
+  if (entry.urlFilter) return entry.urlFilter;
+  if (!entry.domain) return '*';
   return entry.path ? `||${entry.domain}${entry.path}` : `||${entry.domain}^`;
 }
 
@@ -27,5 +29,5 @@ export function disabledNetworkCategories(override: SiteOverride): Array<'ads' |
 
 /** Site-specific content modules use the same domain matching rule as network overrides. */
 export function isHostInEntries(host: string, entries: FilterEntry[]): boolean {
-  return entries.some((entry) => domainMatches(host, entry.domain));
+  return entries.some((entry) => entry.domain !== undefined && domainMatches(host, entry.domain));
 }

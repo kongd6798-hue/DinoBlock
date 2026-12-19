@@ -127,7 +127,11 @@
     { "domain": "www.redditstatic.com", "path": "/ads" },
     { "domain": "browser.sentry-cdn.com" },
     { "domain": "cdn.logrocket.io" },
-    { "domain": "www.datadoghq-browser-agent.com" }
+    { "domain": "www.datadoghq-browser-agent.com" },
+    { "domain": "openfpcdn.io" },
+    { "urlFilter": "/analytics/collect", "resourceTypes": ["ping", "xmlhttprequest", "image", "sub_frame", "script"], "domainType": "thirdParty" },
+    { "urlFilter": "/matomo.js", "resourceTypes": ["script"], "domainType": "thirdParty" },
+    { "urlFilter": "/matomo.php", "resourceTypes": ["ping", "xmlhttprequest", "image"], "domainType": "thirdParty" }
   ],
   "youtube": [
     { "domain": "youtube.com", "path": "/api/stats/ads" },

@@ -12,6 +12,7 @@ export interface SiteOverride {
   cookies?: boolean;
   distractions?: boolean;
   privacy?: boolean;
+  fingerprinting?: boolean;
 }
 
 export type SubscriptionCategory = 'ads' | 'privacy' | 'distractions';
@@ -54,6 +55,9 @@ export interface Settings {
     notifications: boolean;
   };
   privacy: {
+    enabled: boolean;
+  };
+  fingerprinting: {
     enabled: boolean;
   };
   customRules: string;
@@ -133,8 +137,11 @@ export interface DnrRule {
 }
 
 export interface FilterEntry {
-  domain: string;
+  domain?: string;
   path?: string;
+  urlFilter?: string;
+  resourceTypes?: DnrResourceType[];
+  domainType?: 'firstParty' | 'thirdParty';
 }
 
 export interface FilterData {

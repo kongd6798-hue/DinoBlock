@@ -55,6 +55,7 @@ const SITE_FIELDS: Array<{ field: keyof SiteOverride; labelKey: string }> = [
   { field: 'cookies', labelKey: 'adsSiteCookies' },
   { field: 'distractions', labelKey: 'adsSiteDistractions' },
   { field: 'privacy', labelKey: 'adsSitePrivacy' },
+  { field: 'fingerprinting', labelKey: 'adsSiteFingerprinting' },
 ];
 
 let state: PopupState | null = null;
@@ -263,6 +264,7 @@ function renderDistractions(): void {
 function renderPrivacy(): void {
   if (!state) return;
   setChecked('set-privacy-enabled', state.settings.privacy.enabled);
+  setChecked('set-fingerprinting-enabled', state.settings.fingerprinting.enabled);
 }
 
 function rulesetLabel(id: StaticRulesetId): string {
@@ -839,6 +841,9 @@ function bindStaticEvents(): void {
   );
 
   bindCheckbox('set-privacy-enabled', (checked) => void savePatch({ privacy: { enabled: checked } }));
+  bindCheckbox('set-fingerprinting-enabled', (checked) =>
+    void savePatch({ fingerprinting: { enabled: checked } }),
+  );
   byId<HTMLButtonElement>('open-privacy-policy')?.addEventListener('click', () => {
     void chrome.tabs.create({ url: chrome.runtime.getURL('privacy.html') });
   });

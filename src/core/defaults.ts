@@ -1,7 +1,7 @@
 import type { FilterMeta, Settings, Stats, Subscription } from './types';
 
-export const EXTENSION_VERSION = '1.0.1';
-export const BUNDLED_RULES_VERSION = '1.0.1';
+export const EXTENSION_VERSION = '1.1.0';
+export const BUNDLED_RULES_VERSION = '1.1.0';
 export const REPO_URL = 'https://github.com/kongd6798-hue/DinoLinux';
 export const GITHUB_PROFILE_URL = 'https://github.com/kongd6798-hue';
 
@@ -62,6 +62,7 @@ export function createDefaultSettings(): Settings {
       notifications: true,
     },
     privacy: { enabled: true },
+    fingerprinting: { enabled: false },
     customRules: '',
     siteOverrides: {},
     subscriptions: BUILTIN_SUBSCRIPTIONS.map((s) => ({ ...s })),

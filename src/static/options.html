@@ -61,7 +61,7 @@
         </nav>
         <div class="sidebar-footer">
           <a href="https://github.com/kongd6798-hue/DinoLinux" target="_blank" rel="noopener noreferrer">DinoLinux on GitHub ↗</a>
-          <span>DinoBlock v<span id="sidebar-version">1.0.0</span></span>
+          <span>DinoBlock v<span id="sidebar-version">1.1.0</span></span>
         </div>
       </aside>
 
@@ -310,6 +310,18 @@
                 </div>
                 <label class="switch"><input id="set-privacy-enabled" type="checkbox" data-i18n-aria-label="privacyEnable" /><span class="switch-track"><span class="switch-thumb"></span></span></label>
               </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="privacyFingerprinting">Advanced fingerprinting protection (experimental)</div>
+                  <p class="setting-desc" data-i18n="privacyFingerprintingDesc">Adds small, consistent noise to canvas and audio readbacks. Off by default. It can break canvas, image, audio, and sign-in features on some sites. Reload open pages after changing this setting.</p>
+                </div>
+                <label class="switch"><input id="set-fingerprinting-enabled" type="checkbox" data-i18n-aria-label="privacyFingerprinting" /><span class="switch-track"><span class="switch-thumb"></span></span></label>
+              </div>
+            </div>
+            <div class="notice notice-warning section-note">
+              <strong data-i18n="privacyBrowserTitle">Browser-level privacy settings</strong>
+              <p data-i18n="privacyBrowserText">DinoBlock cannot change Chrome's Privacy Sandbox or Global Privacy Control settings. Turn off ad topics and site-suggested ads in Chrome settings. Use a browser that supports Global Privacy Control to send opt-out signals.</p>
+              <p data-i18n="privacyFingerprintingNote">Experimental fingerprinting protection covers canvas and audio readbacks only. It does not hide WebGL, fonts, screen metrics, Privacy Sandbox APIs, or Global Privacy Control.</p>
             </div>
             <div class="notice notice-info section-note">
               <strong data-i18n="privacyLocalTitle">Local by design</strong>

@@ -25,6 +25,8 @@ const SUBRESOURCE_TYPES = [
 ];
 
 function urlFilterFor(entry) {
+  if (entry.urlFilter) return entry.urlFilter;
+  if (!entry.domain) return '*';
   return entry.path ? `||${entry.domain}${entry.path}` : `||${entry.domain}^`;
 }
 
@@ -34,8 +36,13 @@ function buildRuleset(entries, category) {
   return entries.map((entry, index) => {
     const condition = {
       urlFilter: urlFilterFor(entry),
-      resourceTypes: isPopup ? ['main_frame'] : [...SUBRESOURCE_TYPES],
+      resourceTypes: entry.resourceTypes?.length
+        ? [...entry.resourceTypes]
+        : isPopup
+          ? ['main_frame']
+          : [...SUBRESOURCE_TYPES],
     };
+    if (entry.domainType) condition.domainType = entry.domainType;
     if (isYoutube) condition.initiatorDomains = ['youtube.com', 'youtu.be', 'youtube-nocookie.com'];
     return {
       id: index + 1,
@@ -104,6 +111,7 @@ async function main() {
     entryPoints: {
       background: path.join(src, 'background', 'service-worker.ts'),
       content: path.join(src, 'content', 'index.ts'),
+      'fingerprint-page': path.join(src, 'content', 'fingerprint-page.ts'),
       popup: path.join(src, 'popup', 'popup.ts'),
       options: path.join(src, 'options', 'options.ts'),
     },
@@ -120,6 +128,7 @@ async function main() {
     'manifest.json',
     'background.js',
     'content.js',
+    'fingerprint-page.js',
     'popup.js',
     'popup.html',
     'options.js',

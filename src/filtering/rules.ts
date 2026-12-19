@@ -60,8 +60,13 @@ function buildRulesForEntries(
     const isYoutube = category === 'youtube';
     const condition: DnrRule['condition'] = {
       urlFilter: urlFilterFor(entry),
-      resourceTypes: isPopup ? ['main_frame'] : [...SUBRESOURCE_TYPES],
+      resourceTypes: entry.resourceTypes?.length
+        ? [...entry.resourceTypes]
+        : isPopup
+          ? ['main_frame']
+          : [...SUBRESOURCE_TYPES],
     };
+    if (entry.domainType) condition.domainType = entry.domainType;
     if (isYoutube) {
       // Only YouTube pages need these rules. The site category override can allow them for one site.
       condition.initiatorDomains = ['youtube.com', 'youtu.be', 'youtube-nocookie.com'];

@@ -16,6 +16,7 @@ export interface EffectiveState {
   distractions: boolean;
   distractionCategories: Record<string, boolean>;
   privacy: boolean;
+  fingerprinting: boolean;
 }
 
 export function isYouTubeHost(host: string): boolean {
@@ -59,5 +60,7 @@ export function computeEffective(settings: Settings, host: string): EffectiveSta
     distractions,
     distractionCategories,
     privacy: siteEnabled && settings.privacy.enabled && override?.privacy !== false,
+    fingerprinting:
+      siteEnabled && settings.fingerprinting.enabled && override?.fingerprinting !== false,
   };
 }
