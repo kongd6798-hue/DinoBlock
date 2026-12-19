@@ -7,11 +7,13 @@ DinoBlock is an independent Manifest V3 extension in the DinoLinux project famil
 - Network blocking with declarativeNetRequest for curated ad, popup, privacy, and YouTube rulesets.
 - Cosmetic hiding for common ad containers, video pre-roll slots, sticky anchor banners, affiliate blocks, sponsored cards, and native ad widgets.
 - Automatic handling of repeated DOM changes and late-inserted ad elements.
+- Generic script-path rules for `ads.js` and `pagead.js` script requests. These use precise path regexes and do not match names such as `downloads.js`.
 - Custom Adblock Plus style network rules and custom cosmetic rules.
 
 ## Tracking protection
 
-- Curated privacy domains for analytics, measurement, social pixels, session replay, and browser telemetry.
+- Curated privacy domains for analytics, measurement, social pixels, session replay, error trackers, and browser or device telemetry.
+- Added coverage for Amazon ad analytics endpoints, AdColony, Freshworks Freshmarketer, Lucky Orange subdomains, Bugsnag, Sentry, LinkedIn, Reddit, TikTok, Pinterest, Yahoo, Yandex, Unity Ads, and device-maker telemetry endpoints requested by web content.
 - Targeted third-party path rules for known analytics scripts and collection endpoints:
   - `/analytics/collect` for beacon and collection requests.
   - `/matomo.js` and `/matomo.php` for Matomo tracking scripts and endpoints.
@@ -19,7 +21,7 @@ DinoBlock is an independent Manifest V3 extension in the DinoLinux project famil
 
 ## YouTube protection
 
-- Blocks known YouTube ad requests when YouTube is the page.
+- Blocks known YouTube ad requests, including `ads.youtube.com`, when YouTube is the page.
 - Hides homepage, sidebar, in-feed, Shorts, and player ad slots.
 - Clicks YouTube's own Skip Ad button when it appears.
 - Does not block googlevideo.com video streams and does not rewrite the YouTube player.
@@ -38,8 +40,9 @@ DinoBlock is an independent Manifest V3 extension in the DinoLinux project famil
 - Optional experimental fingerprinting protection:
   - Off by default.
   - Adds small deterministic noise to canvas `getImageData` and audio `getChannelData` readbacks.
+  - Produces the same readout for repeated calls with the same inputs in one page.
   - Can be disabled per website.
-  - Covers canvas and audio readbacks only. It does not hide WebGL, fonts, screen metrics, Privacy Sandbox APIs, or Global Privacy Control.
+  - Covers canvas `getImageData` and audio `getChannelData` only. It does not change canvas `toDataURL` or `toBlob`, WebGL, fonts, hardware, screen metrics, Privacy Sandbox APIs, or Global Privacy Control.
 
 ## Interface
 
@@ -53,3 +56,4 @@ DinoBlock is an independent Manifest V3 extension in the DinoLinux project famil
 - DinoBlock is not a system-wide firewall, DNS resolver, or router filter.
 - DinoBlock does not change Chrome Privacy Sandbox settings or Global Privacy Control.
 - DinoBlock cannot block device traffic from phones, TVs, or other devices.
+- DinoBlock does not claim legal opt-out compliance or fabricate Global Privacy Control or Do Not Track signals.

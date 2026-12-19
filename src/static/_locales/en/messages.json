@@ -195,10 +195,10 @@
   "privacyLocalText": { "message": "Filtering runs on your device. DinoBlock has no accounts, no telemetry, no browsing-history upload, and no data sales. The only network requests are filter-list downloads that you enable." },
   "privacyPolicyLink": { "message": "Read the privacy policy" },
   "privacyFingerprinting": { "message": "Advanced fingerprinting protection (experimental)" },
-  "privacyFingerprintingDesc": { "message": "Adds small, consistent noise to canvas and audio readbacks. Off by default. It can break canvas, image, audio, and sign-in features on some sites. Reload open pages after changing this setting." },
-  "privacyFingerprintingNote": { "message": "Experimental fingerprinting protection covers canvas and audio readbacks only. It does not hide WebGL, fonts, screen metrics, Privacy Sandbox APIs, or Global Privacy Control." },
+  "privacyFingerprintingDesc": { "message": "Adds small, consistent noise to canvas getImageData and audio getChannelData readbacks. Off by default. It can break canvas, image, audio, and sign-in features on some sites. Reload open pages after changing this setting." },
+  "privacyFingerprintingNote": { "message": "Experimental fingerprinting protection covers only canvas getImageData and audio getChannelData readbacks. It does not change canvas toDataURL or toBlob, WebGL, fonts, hardware, screen metrics, Privacy Sandbox APIs, or Global Privacy Control." },
   "privacyBrowserTitle": { "message": "Browser-level privacy settings" },
-  "privacyBrowserText": { "message": "DinoBlock cannot change Chrome's Privacy Sandbox or Global Privacy Control settings. Turn off ad topics and site-suggested ads in Chrome settings. Use a browser that supports Global Privacy Control to send opt-out signals." },
+  "privacyBrowserText": { "message": "DinoBlock cannot change Chrome's Privacy Sandbox or Global Privacy Control settings. In Chrome Ad privacy, turn off Ad topics, Site-suggested ads, and Ad measurement. Chrome does not send Global Privacy Control by default; use a browser that supports it to send opt-out signals." },
 
   "filtersTitle": { "message": "Filter Lists" },
   "filtersDescription": { "message": "Bundled rules work offline. Optional subscriptions add more coverage and are disabled by default." },

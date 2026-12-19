@@ -140,6 +140,7 @@ export interface FilterEntry {
   domain?: string;
   path?: string;
   urlFilter?: string;
+  regexFilter?: string;
   resourceTypes?: DnrResourceType[];
   domainType?: 'firstParty' | 'thirdParty';
 }

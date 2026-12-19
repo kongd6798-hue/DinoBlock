@@ -195,10 +195,10 @@
   "privacyLocalText": { "message": "Il filtro viene eseguito sul tuo dispositivo. DinoBlock non ha account, telemetria, caricamento della cronologia di navigazione né vendita di dati. Le uniche richieste di rete sono i download delle liste di filtri che attivi." },
   "privacyPolicyLink": { "message": "Leggi l'informativa sulla privacy" },
   "privacyFingerprinting": { "message": "Protezione avanzata dal fingerprinting (sperimentale)" },
-  "privacyFingerprintingDesc": { "message": "Aggiunge un rumore piccolo e coerente alle letture di canvas e audio. È disattivata per impostazione predefinita. Può rompere funzioni di canvas, immagini, audio e accesso su alcuni siti. Ricarica le pagine aperte dopo aver cambiato questa impostazione." },
-  "privacyFingerprintingNote": { "message": "La protezione sperimentale copre solo le letture di canvas e audio. Non nasconde WebGL, font, metriche dello schermo, API di Privacy Sandbox o Global Privacy Control." },
+  "privacyFingerprintingDesc": { "message": "Aggiunge un rumore piccolo e coerente alle letture canvas getImageData e audio getChannelData. È disattivata per impostazione predefinita. Può rompere funzioni di canvas, immagini, audio e accesso su alcuni siti. Ricarica le pagine aperte dopo aver cambiato questa impostazione." },
+  "privacyFingerprintingNote": { "message": "La protezione sperimentale copre solo le letture canvas getImageData e audio getChannelData. Non cambia canvas toDataURL o toBlob, WebGL, font, hardware, metriche dello schermo, API di Privacy Sandbox o Global Privacy Control." },
   "privacyBrowserTitle": { "message": "Impostazioni privacy del browser" },
-  "privacyBrowserText": { "message": "DinoBlock non può cambiare le impostazioni di Privacy Sandbox o Global Privacy Control di Chrome. Disattiva gli argomenti degli annunci e gli annunci suggeriti dal sito nelle impostazioni di Chrome. Usa un browser che supporti Global Privacy Control per inviare segnali di opt-out." },
+  "privacyBrowserText": { "message": "DinoBlock non può cambiare le impostazioni di Privacy Sandbox o Global Privacy Control di Chrome. In Privacy e sicurezza > Privacy degli annunci di Chrome, disattiva Argomenti degli annunci, Annunci suggeriti dal sito e Misurazione degli annunci. Chrome non invia Global Privacy Control per impostazione predefinita; usa un browser che lo supporti per inviare segnali di opt-out." },
 
   "filtersTitle": { "message": "Liste di filtri" },
   "filtersDescription": { "message": "Le regole incluse funzionano offline. Le sottoscrizioni facoltative aggiungono copertura e sono disattivate per impostazione predefinita." },

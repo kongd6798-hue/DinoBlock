@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.0
+
+Expanded real filtering coverage and privacy documentation after v1.1.0 benchmark audit.
+
+- Added curated ad and tracker domains for confirmed gaps: Amazon ad analytics, AdColony, Freshworks Freshmarketer, Lucky Orange, Bugsnag, Sentry, LinkedIn, Reddit, TikTok, Twitter/X, Pinterest, Yahoo, Yandex, Unity Ads, and device-maker telemetry endpoints requested by web content.
+- Added `ads.youtube.com` to ad and YouTube rulesets.
+- Added precise regex script-path rules for `ads.js` and `pagead.js`. They match exact script filenames without matching names such as `downloads.js`.
+- Extended filter entries and static/dynamic rule builders to support regex filters, including per-site ad exceptions for regex rules.
+- Expanded unit and end-to-end tests for new tracker domains, regex script rules, decoy script allowance, cookie rejection, and consistent optional fingerprinting readbacks.
+- Documented evaluated but unsupported fingerprinting surfaces: canvas `toDataURL`/`toBlob`, WebGL, fonts, hardware, and screen metrics.
+- Added clearer browser-level guidance for Chrome Ad privacy settings and Global Privacy Control limits.
+- Updated benchmark documentation with v1.2.0 measurements: AdBlockBench 83/100 default and 92/100 with optional fingerprinting; TurtleCute 100% (from 35%); Maurizio Fonte network 29/29, cosmetic 8/8, device telemetry list coverage 22/25.
+
 ## 1.1.0
 
 Targeted network, cosmetic, and optional fingerprinting improvements based on AdBlockBench 1.1.0 results.

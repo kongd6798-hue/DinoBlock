@@ -35,7 +35,7 @@ function buildRuleset(entries, category) {
   const isYoutube = category === 'youtube';
   return entries.map((entry, index) => {
     const condition = {
-      urlFilter: urlFilterFor(entry),
+      ...(entry.regexFilter ? { regexFilter: entry.regexFilter } : { urlFilter: urlFilterFor(entry) }),
       resourceTypes: entry.resourceTypes?.length
         ? [...entry.resourceTypes]
         : isPopup
@@ -61,8 +61,19 @@ function validateRuleset(name, rules) {
     if (!Number.isInteger(rule.id) || rule.id < 1) throw new Error(`Ruleset ${name} has an invalid id.`);
     if (ids.has(rule.id)) throw new Error(`Ruleset ${name} has duplicate id ${rule.id}.`);
     ids.add(rule.id);
-    if (!rule.condition?.urlFilter || /\s/.test(rule.condition.urlFilter)) {
+    const hasUrlFilter = typeof rule.condition?.urlFilter === 'string';
+    const hasRegexFilter = typeof rule.condition?.regexFilter === 'string';
+    if (hasUrlFilter === hasRegexFilter) {
+      throw new Error(`Ruleset ${name} needs exactly one of urlFilter or regexFilter.`);
+    }
+    if (hasUrlFilter && (!rule.condition.urlFilter || /\s/.test(rule.condition.urlFilter))) {
       throw new Error(`Ruleset ${name} has an invalid urlFilter.`);
+    }
+    if (hasRegexFilter) {
+      if (!rule.condition.regexFilter || rule.condition.regexFilter.length > 1000) {
+        throw new Error(`Ruleset ${name} has an invalid regexFilter.`);
+      }
+      new RegExp(rule.condition.regexFilter);
     }
     if (!Array.isArray(rule.condition.resourceTypes) || rule.condition.resourceTypes.length === 0) {
       throw new Error(`Ruleset ${name} has no resource types.`);

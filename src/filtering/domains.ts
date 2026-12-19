@@ -16,6 +16,12 @@ export function urlFilterFor(entry: FilterEntry): string {
   return entry.path ? `||${entry.domain}${entry.path}` : `||${entry.domain}^`;
 }
 
+/** Return the DNR URL condition for one curated entry. */
+export function filterConditionFor(entry: FilterEntry): { urlFilter?: string; regexFilter?: string } {
+  if (entry.regexFilter) return { regexFilter: entry.regexFilter };
+  return { urlFilter: urlFilterFor(entry) };
+}
+
 /** Return the network categories disabled for a site override. */
 export function disabledNetworkCategories(override: SiteOverride): Array<'ads' | 'popups' | 'privacy' | 'youtube'> {
   const disabled: Array<'ads' | 'popups' | 'privacy' | 'youtube'> = [];

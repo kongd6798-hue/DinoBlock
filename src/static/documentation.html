@@ -25,15 +25,16 @@
     </section>
     <section class="card">
       <h2>Optional fingerprinting protection</h2>
-      <p>DinoBlock includes an experimental, off-by-default setting that adds small deterministic noise to canvas and audio readbacks. It can be disabled per site.</p>
+      <p>DinoBlock includes an experimental, off-by-default setting that adds small deterministic noise to canvas <code>getImageData</code> and audio <code>getChannelData</code> readbacks. It can be disabled per site.</p>
       <p>This setting can break canvas editors, image tools, audio processing, games, and sign-in or verification flows. Reload open pages after changing it.</p>
-      <p>It covers canvas and audio readbacks only. It does not hide WebGL, fonts, screen metrics, Privacy Sandbox APIs, or Global Privacy Control.</p>
+      <p>It covers canvas <code>getImageData</code> and audio <code>getChannelData</code> only. It does not change canvas <code>toDataURL</code> or <code>toBlob</code>, WebGL, fonts, hardware, screen metrics, Privacy Sandbox APIs, or Global Privacy Control.</p>
     </section>
     <section class="card">
       <h2>Limits</h2>
       <p>YouTube advertising changes frequently. DinoBlock does not promise 100% YouTube ad blocking and does not break video playback to force blocking.</p>
       <p>Not every Adblock Plus rule is compatible with Chrome declarativeNetRequest. Unsupported rules are counted and reported.</p>
-      <p>Third-party analytics path rules do not block legitimate first-party application requests. DinoBlock cannot change Chrome Privacy Sandbox settings or Global Privacy Control.</p>
+      <p>Third-party analytics path rules do not block legitimate first-party application requests. Generic <code>ads.js</code> and <code>pagead.js</code> rules match script filename paths and can be disabled per site.</p>
+      <p>DinoBlock cannot change Chrome Privacy Sandbox settings or Global Privacy Control. In Chrome Ad privacy, turn off Ad topics, Site-suggested ads, and Ad measurement. Chrome does not send Global Privacy Control by default.</p>
     </section>
     <section class="card">
       <h2>Project family</h2>

@@ -1,5 +1,5 @@
 import { domainMatches, normalizeDomain } from '../core/domain';
-import { FILTER_DATA, disabledNetworkCategories, urlFilterFor } from './domains';
+import { FILTER_DATA, disabledNetworkCategories, filterConditionFor } from './domains';
 import { ALL_RESOURCE_TYPES, SUBRESOURCE_TYPES, compileCustomRules, ruleKey, subscriptionCategoryToRuleCategory } from './parser';
 import type {
   DnrResourceType,
@@ -59,7 +59,7 @@ function buildRulesForEntries(
     const isPopup = category === 'popups';
     const isYoutube = category === 'youtube';
     const condition: DnrRule['condition'] = {
-      urlFilter: urlFilterFor(entry),
+      ...filterConditionFor(entry),
       resourceTypes: entry.resourceTypes?.length
         ? [...entry.resourceTypes]
         : isPopup
@@ -328,7 +328,7 @@ export function buildDynamicRules(input: DynamicBuildInput): DynamicBuildResult 
           priority: 500,
           action: { type: 'allow' },
           condition: {
-            urlFilter: urlFilterFor(entry),
+            ...filterConditionFor(entry),
             initiatorDomains: [domain],
             resourceTypes: category === 'popups' ? ['main_frame'] : [...SUBRESOURCE_TYPES],
           },

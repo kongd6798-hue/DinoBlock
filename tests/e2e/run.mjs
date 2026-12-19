@@ -20,16 +20,32 @@ const second = http.createServer((req, res) => {
 await new Promise((resolve) => second.listen(0, '127.0.0.1', resolve));
 const secondPort = second.address().port;
 
+const serverHits = [];
 const server = http.createServer((req, res) => {
+  serverHits.push(req.url ?? '');
+  if ((req.url ?? '').endsWith('.js')) {
+    res.setHeader('Content-Type', 'application/javascript');
+    const marker = (req.url ?? '').includes('downloads.js') ? 'decoy' : 'ad';
+    res.end(`window.__dinoblockScript_${marker} = true;`);
+    return;
+  }
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.end(`<!doctype html><title>DinoBlock E2E</title>
     <img src="https://pagead2.googlesyndication.com/pagead/imgad?id=1">
     <img src="https://an.yandex.ru/system/context.js">
+    <img src="https://ads.youtube.com/pagead/adview?x=1">
+    <img src="https://stats.wp.com/e-1.js">
     <img src="http://127.0.0.1:${secondPort}/analytics/collect?x=1">
     <img src="http://127.0.0.1:${secondPort}/decoy/beacon?x=1">
+    <script src="/js/widget/ads.js"></script>
+    <script src="/downloads.js"></script>
     <div class="ad-banner">ad</div>
     <div class="adsbox">ad</div>
+    <div class="cookie-banner"><button id="cookie-reject" type="button">Reject all</button></div>
     <script>
+      document.getElementById('cookie-reject').addEventListener('click', (event) => {
+        event.currentTarget.dataset.clicked = 'true';
+      });
       setTimeout(() => {
         for (const cls of ['video-ad-container', 'sticky-ad-container', 'affiliate-ad']) {
           const node = document.createElement('div');
@@ -62,9 +78,18 @@ await page.waitForTimeout(1500);
 const blocked =
   failed.some((url) => url.includes('pagead2.googlesyndication.com')) &&
   failed.some((url) => url.includes('an.yandex.ru')) &&
+  failed.some((url) => url.includes('ads.youtube.com')) &&
+  failed.some((url) => url.includes('stats.wp.com')) &&
   failed.some((url) => url.includes(`127.0.0.1:${secondPort}/analytics/collect`)) &&
-  !failed.some((url) => url.includes('/decoy/beacon'));
-const decoyAllowed = secondHits.some((url) => url.startsWith('/decoy/beacon'));
+  failed.some((url) => url.endsWith('/js/widget/ads.js')) &&
+  !failed.some((url) => url.includes('/decoy/beacon')) &&
+  !failed.some((url) => url.includes('downloads.js'));
+const decoyAllowed =
+  secondHits.some((url) => url.startsWith('/decoy/beacon')) &&
+  serverHits.some((url) => url === '/downloads.js');
+const cookieRejected = await page.evaluate(() =>
+  document.getElementById('cookie-reject')?.dataset.clicked === 'true',
+);
 const hidden = await page.evaluate(() => {
   const selectors = [
     '.ad-banner',
@@ -109,7 +134,9 @@ const fingerprintEnabled = await fpPage.evaluate(() => {
   ctx.fillStyle = 'rgb(37,99,201)';
   ctx.fillRect(0, 0, 16, 16);
   const data = ctx.getImageData(0, 0, 16, 16).data;
+  const repeat = ctx.getImageData(0, 0, 16, 16).data;
   const canvasChanged = data[0] !== 37 || data[1] !== 99 || data[2] !== 201 || data[3] !== 255;
+  const canvasConsistent = data.every((value, index) => value === repeat[index]);
 
   const buffer = new AudioBuffer({ length: 64, sampleRate: 44100, numberOfChannels: 1 });
   const samples = new Float32Array(64);
@@ -123,7 +150,9 @@ const fingerprintEnabled = await fpPage.evaluate(() => {
       break;
     }
   }
-  return canvasChanged && audioChanged;
+  const repeatedReadback = buffer.getChannelData(0);
+  const audioConsistent = readback.every((value, index) => value === repeatedReadback[index]);
+  return canvasChanged && audioChanged && canvasConsistent && audioConsistent;
 });
 
 const popup = await context.newPage();
@@ -137,12 +166,13 @@ server.close();
 const result = {
   blocked,
   decoyAllowed,
+  cookieRejected,
   hidden,
   fingerprintDisabled,
   fingerprintEnabled,
   popupOk,
 };
-if (!blocked || !decoyAllowed || !hidden || !fingerprintDisabled || !fingerprintEnabled || !popupOk) {
+if (!blocked || !decoyAllowed || !cookieRejected || !hidden || !fingerprintDisabled || !fingerprintEnabled || !popupOk) {
   console.error(JSON.stringify({ ...result, failed, secondHits }, null, 2));
   process.exit(1);
 }
