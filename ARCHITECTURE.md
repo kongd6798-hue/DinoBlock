@@ -1,0 +1,1 @@
+# Architecture\n\nDinoBlock uses a Manifest V3 service worker, content scripts, and declarativeNetRequest rules.\n\n## Modules\n\n- core: settings, domain helpers, counters\n- filtering: rule parsing, DNR rule building, selectors\n- content: cosmetic, cookie, YouTube, and event batching\n- ui: popup and options rendering\n- background: state, rule sync, filters, diagnostics\n

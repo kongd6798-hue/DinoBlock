@@ -1,0 +1,27 @@
+{
+  "name": "dinoblock",
+  "version": "1.0.1",
+  "private": true,
+  "description": "DinoBlock | Ad & Privacy Protection - Block Ads. Protect Privacy. Browse Freely.",
+  "license": "MIT",
+  "author": "DinoBlock contributors",
+  "homepage": "https://github.com/kongd6798-hue/DinoLinux",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "icons": "node scripts/generate-icons.mjs",
+    "test": "npm run test:unit",
+    "test:unit": "tsx --test tests/unit/*.test.ts",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "test:all": "npm run typecheck && npm run test:unit && npm run build && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.0",
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.28.0",
+    "playwright-core": "^1.66.0",
+    "sharp": "^0.35.0",
+    "tsx": "^4.20.0",
+    "typescript": "^7.0.0"
+  }
+}

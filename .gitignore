@@ -1,0 +1,14 @@
+node_modules/
+dist/
+artifacts/
+*.zip
+*.crx
+*.pem
+.env
+.env.*
+.DS_Store
+Thumbs.db
+tests/e2e/.tmp/
+tests/e2e/screenshots/
+coverage/
+*.log

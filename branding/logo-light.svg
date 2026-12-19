@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 160" width="720" height="160" role="img" aria-label="DinoBlock">
+  <g transform="translate(8 8) scale(0.28125)">
+    <rect width="512" height="512" rx="112" fill="#FFFFFF"/>
+    <rect x="1" y="1" width="510" height="510" rx="111" fill="none" stroke="#161B22" stroke-opacity="0.10" stroke-width="2"/>
+    <path d="M256 82 L400 134 V258 C400 344 336 408 256 438 C176 408 112 344 112 258 V134 Z" fill="#2FBF71" stroke="#161B22" stroke-width="10" stroke-linejoin="round"/>
+    <g fill="#161B22">
+      <path d="M190 304 C190 278 212 262 242 262 C266 262 282 270 300 270 C304 248 310 226 318 206 C324 190 340 184 352 192 C364 200 364 216 354 224 C346 230 338 232 332 230 C326 250 322 272 322 292 C340 304 350 322 348 344 L348 366 L324 366 L324 340 L300 340 L300 366 L276 366 L276 338 C260 342 244 342 230 338 L230 366 L206 366 L206 340 C194 332 188 320 190 304 Z"/>
+      <path d="M196 300 C174 296 154 282 138 262 C156 270 176 276 200 280 Z"/>
+    </g>
+    <circle cx="342" cy="204" r="4.5" fill="#F4F1EA"/>
+    <rect x="244" y="58" width="24" height="24" rx="5" transform="rotate(45 256 70)" fill="#E8A33D"/>
+  </g>
+  <text x="178" y="96" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="68" font-weight="800" letter-spacing="-2" fill="#161B22">Dino<tspan fill="#1F9D5A">Block</tspan></text>
+  <text x="180" y="128" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="17" font-weight="600" letter-spacing="2.2" fill="#5B6675">AD &amp; PRIVACY PROTECTION</text>
+</svg>

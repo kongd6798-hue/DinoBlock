@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DinoBlock</title>
+    <link rel="stylesheet" href="common.css" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <header class="popup-header">
+        <div class="brand">
+          <img class="brand-icon" src="icons/icon-48.png" width="40" height="40" alt="" />
+          <div>
+            <h1>DinoBlock</h1>
+            <p data-i18n="appTagline">Ad &amp; Privacy Protection</p>
+          </div>
+        </div>
+        <button id="open-settings" class="icon-btn" type="button" data-i18n-title="popupSettingsTitle" data-i18n-aria-label="popupSettingsTitle">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" />
+            <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.88.34h.01A1.7 1.7 0 0 0 10.06 3V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.88v.01c.26.63.87 1.04 1.56 1.04H21a2 2 0 1 1 0 4h-.09c-.68 0-1.29.41-1.51 1.03Z" />
+          </svg>
+        </button>
+      </header>
+
+      <div id="error-banner" class="notice notice-danger error-banner hidden" role="alert">
+        <span id="error-text"></span>
+        <button id="retry-button" class="btn btn-sm" type="button" data-i18n="popupRetry">Retry</button>
+      </div>
+
+      <section id="status-card" class="status-card status-neutral" aria-live="polite">
+        <div class="status-top">
+          <div class="status-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3 4.5 6v5.4c0 4.5 3.1 8.2 7.5 9.6 4.4-1.4 7.5-5.1 7.5-9.6V6L12 3Z" />
+              <path d="m8.8 12.1 2.2 2.2 4.3-4.5" />
+            </svg>
+          </div>
+          <div class="status-copy">
+            <h2 id="status-title">Protection Active</h2>
+            <p id="status-sub" class="status-sub">—</p>
+          </div>
+        </div>
+        <div id="site-row" class="site-row">
+          <div class="site-copy">
+            <span class="site-label" data-i18n="popupSiteLabel">This website</span>
+            <span id="site-domain" class="site-domain">—</span>
+          </div>
+          <label class="switch" data-i18n-title="popupDisableSite">
+            <input id="site-toggle" type="checkbox" data-i18n-aria-label="popupDisableSite" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="stats-grid" aria-label="Statistics">
+        <div class="stat-card">
+          <span class="stat-label" data-i18n="popupAdsBlocked">Ads Blocked</span>
+          <strong id="stat-ads" class="stat-value">0</strong>
+          <span class="stat-sub" data-i18n="popupThisSession">this session</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label" data-i18n="popupTrackersBlocked">Trackers Blocked</span>
+          <strong id="stat-trackers" class="stat-value">0</strong>
+          <span class="stat-sub" data-i18n="popupThisSession">this session</span>
+        </div>
+        <div class="stat-card stat-card-soft">
+          <span class="stat-label" data-i18n="popupSessionTotal">Session Total</span>
+          <strong id="stat-session" class="stat-value">0</strong>
+          <span class="stat-sub" data-i18n="popupThisSession">this session</span>
+        </div>
+        <div class="stat-card stat-card-soft">
+          <span class="stat-label" data-i18n="popupAllTimeTotal">All-Time Total</span>
+          <strong id="stat-total" class="stat-value">0</strong>
+          <span class="stat-sub" data-i18n="popupAllTime">all time</span>
+        </div>
+      </section>
+      <p id="all-time-breakdown" class="breakdown"></p>
+
+      <section class="controls" aria-labelledby="controls-title">
+        <h2 id="controls-title" class="section-label" data-i18n="popupControls">Protection controls</h2>
+
+        <div class="control-row">
+          <div class="control-icon icon-green" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M8 15h4" /></svg>
+          </div>
+          <div class="control-copy">
+            <div class="control-title" data-i18n="popupAdBlocking">Ad Blocking</div>
+            <div class="control-sub" data-i18n="popupAdBlockingSub">Banners, popups, video ads, sponsored widgets</div>
+          </div>
+          <label class="switch">
+            <input id="toggle-ads" type="checkbox" data-i18n-aria-label="popupAdBlocking" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+
+        <div class="control-row">
+          <div class="control-icon icon-red" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="3" /><path d="m10 9.5 5 2.5-5 2.5v-5Z" /></svg>
+          </div>
+          <div class="control-copy">
+            <div class="control-title" data-i18n="popupYoutube">YouTube Protection</div>
+            <div class="control-sub" data-i18n="popupYoutubeSub">Ad slots, overlays, and Skip Ad buttons</div>
+          </div>
+          <label class="switch">
+            <input id="toggle-youtube" type="checkbox" data-i18n-aria-label="popupYoutube" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+
+        <div class="control-row">
+          <div class="control-icon icon-amber" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a4 4 0 0 0-4 4c-1.7.6-3 2.2-3 4.2 0 1.2.5 2.3 1.3 3.1A4 4 0 0 0 10 21h4a4 4 0 0 0 3.7-5.7c.8-.8 1.3-1.9 1.3-3.1 0-2-1.3-3.6-3-4.2a4 4 0 0 0-4-4Z" /><path d="M9.5 9.5c.8-.5 1.6-.5 2.5 0s1.7.5 2.5 0" /></svg>
+          </div>
+          <div class="control-copy">
+            <div class="control-title" data-i18n="popupCookies">Cookie Management</div>
+            <div id="cookie-sub" class="control-sub" data-i18n="popupCookiesSubAuto">Automatic rejection of optional cookies</div>
+          </div>
+          <label class="switch">
+            <input id="toggle-cookies" type="checkbox" data-i18n-aria-label="popupCookies" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+
+        <div class="control-row">
+          <div class="control-icon icon-blue" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10" /><path d="m18 15 2 2-2 2" /></svg>
+          </div>
+          <div class="control-copy">
+            <div class="control-title" data-i18n="popupDistractions">Distraction Blocking</div>
+            <div class="control-sub" data-i18n="popupDistractionsSub">Newsletters, social widgets, promo overlays</div>
+          </div>
+          <label class="switch">
+            <input id="toggle-distractions" type="checkbox" data-i18n-aria-label="popupDistractions" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+
+        <div class="control-row">
+          <div class="control-icon icon-teal" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.4c0 4.5 3.1 8.2 7.5 9.6 4.4-1.4 7.5-5.1 7.5-9.6V6L12 3Z" /><path d="M12 8v4M12 15.5h.01" /></svg>
+          </div>
+          <div class="control-copy">
+            <div class="control-title" data-i18n="popupPrivacy">Privacy Protection</div>
+            <div class="control-sub" data-i18n="popupPrivacySub">Analytics and tracking requests</div>
+          </div>
+          <label class="switch">
+            <input id="toggle-privacy" type="checkbox" data-i18n-aria-label="popupPrivacy" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+      </section>
+
+      <p id="popup-message" class="popup-message hidden" role="status"></p>
+      <p class="stats-note" data-i18n="popupStatsNote">Counts come from real matched rules and page events.</p>
+
+      <footer class="popup-footer">
+        <div class="footer-brand">
+          <img src="icons/icon-32.png" width="28" height="28" alt="" />
+          <div>
+            <strong>DinoBlock</strong>
+            <span data-i18n="popupFooterFamily">Part of the DinoLinux Project Family</span>
+          </div>
+        </div>
+        <p class="footer-note" data-i18n="popupFooterIndependent">Independent project. DinoLinux is not required.</p>
+        <a href="https://github.com/kongd6798-hue/DinoLinux" target="_blank" rel="noopener noreferrer">DinoLinux on GitHub ↗</a>
+      </footer>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

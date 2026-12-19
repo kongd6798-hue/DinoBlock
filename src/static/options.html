@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DinoBlock Settings</title>
+    <link rel="stylesheet" href="common.css" />
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="sidebar-brand">
+          <img src="icons/icon-48.png" width="40" height="40" alt="" />
+          <div>
+            <strong>DinoBlock</strong>
+            <span data-i18n="appTagline">Ad &amp; Privacy Protection</span>
+          </div>
+        </div>
+        <nav class="nav" aria-label="Settings sections">
+          <button class="nav-item active" type="button" data-section="general">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h7M15 18h5" /><circle cx="16" cy="6" r="2" /><circle cx="8" cy="12" r="2" /><circle cx="13" cy="18" r="2" /></svg>
+            <span data-i18n="navGeneral">General</span>
+          </button>
+          <button class="nav-item" type="button" data-section="ads">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M8 15h4" /></svg>
+            <span data-i18n="navAds">Ad Blocking</span>
+          </button>
+          <button class="nav-item" type="button" data-section="youtube">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3" /><path d="m10 9.5 5 2.5-5 2.5v-5Z" /></svg>
+            <span data-i18n="navYoutube">YouTube</span>
+          </button>
+          <button class="nav-item" type="button" data-section="cookies">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a4 4 0 0 0-4 4c-1.7.6-3 2.2-3 4.2 0 1.2.5 2.3 1.3 3.1A4 4 0 0 0 10 21h4a4 4 0 0 0 3.7-5.7c.8-.8 1.3-1.9 1.3-3.1 0-2-1.3-3.6-3-4.2a4 4 0 0 0-4-4Z" /><path d="M9.5 9.5c.8-.5 1.6-.5 2.5 0s1.7.5 2.5 0" /></svg>
+            <span data-i18n="navCookies">Cookies</span>
+          </button>
+          <button class="nav-item" type="button" data-section="distractions">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /><path d="m18 15 2 2-2 2" /></svg>
+            <span data-i18n="navDistractions">Distractions</span>
+          </button>
+          <button class="nav-item" type="button" data-section="privacy">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.4c0 4.5 3.1 8.2 7.5 9.6 4.4-1.4 7.5-5.1 7.5-9.6V6L12 3Z" /><path d="M12 8v4M12 15.5h.01" /></svg>
+            <span data-i18n="navPrivacy">Privacy</span>
+          </button>
+          <button class="nav-item" type="button" data-section="filters">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7v5l-4 2v-7L4 5Z" /></svg>
+            <span data-i18n="navFilters">Filter Lists</span>
+          </button>
+          <button class="nav-item" type="button" data-section="statistics">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7" /></svg>
+            <span data-i18n="navStatistics">Statistics</span>
+          </button>
+          <button class="nav-item" type="button" data-section="advanced">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 5l-4 14" /></svg>
+            <span data-i18n="navAdvanced">Advanced</span>
+          </button>
+          <button class="nav-item" type="button" data-section="about">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5h.01" /></svg>
+            <span data-i18n="navAbout">About</span>
+          </button>
+        </nav>
+        <div class="sidebar-footer">
+          <a href="https://github.com/kongd6798-hue/DinoLinux" target="_blank" rel="noopener noreferrer">DinoLinux on GitHub ↗</a>
+          <span>DinoBlock v<span id="sidebar-version">1.0.0</span></span>
+        </div>
+      </aside>
+
+      <div class="content-wrap">
+        <header class="topbar">
+          <div>
+            <h1 data-i18n="optionsTitle">DinoBlock Settings</h1>
+            <p data-i18n="optionsSubtitle">Configure protection, filter lists, and local data.</p>
+          </div>
+          <div class="topbar-actions">
+            <span id="save-status" class="save-status" role="status" aria-live="polite"></span>
+          </div>
+        </header>
+
+        <div id="load-error" class="notice notice-danger load-error hidden" role="alert">
+          <span id="load-error-text"></span>
+          <button id="retry-load" class="btn btn-sm" type="button" data-i18n="popupRetry">Retry</button>
+        </div>
+        <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+        <main class="content">
+          <!-- GENERAL -->
+          <section id="section-general" class="settings-section active" data-section="general">
+            <div class="section-head">
+              <h2 data-i18n="generalTitle">General</h2>
+              <p data-i18n="generalDescription">Control DinoBlock globally and choose how it looks and speaks.</p>
+            </div>
+            <div class="card">
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="generalEnable">Enable DinoBlock</div>
+                  <p class="setting-desc" data-i18n="generalEnableDesc">Master switch for all protection modules.</p>
+                </div>
+                <label class="switch"><input id="set-enabled" type="checkbox" data-i18n-aria-label="generalEnable" /><span class="switch-track"><span class="switch-thumb"></span></span></label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="generalTheme">Theme</div>
+                  <p class="setting-desc" data-i18n="generalThemeDesc">Use the system theme or pick a fixed theme.</p>
+                </div>
+                <select id="set-theme" class="select select-compact" data-i18n-aria-label="generalTheme">
+                  <option value="system" data-i18n="themeSystem">System</option>
+                  <option value="dark" data-i18n="themeDark">Dark</option>
+                  <option value="light" data-i18n="themeLight">Light</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="generalLanguage">Language</div>
+                  <p class="setting-desc" data-i18n="generalLanguageDesc">Interface language. Documentation stays in English.</p>
+                </div>
+                <select id="set-language" class="select select-compact" data-i18n-aria-label="generalLanguage">
+                  <option value="auto" data-i18n="langAuto">Automatic (browser language)</option>
+                  <option value="en" data-i18n="langEn">English</option>
+                  <option value="it" data-i18n="langIt">Italiano</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="generalStartup">Start with protection enabled</div>
+                  <p class="setting-desc" data-i18n="generalStartupDesc">When Chrome starts, turn protection on. If off, DinoBlock starts paused until you enable it.</p>
+                </div>
+                <label class="switch"><input id="set-startup" type="checkbox" data-i18n-aria-label="generalStartup" /><span class="switch-track"><span class="switch-thumb"></span></span></label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="generalAutoUpdate">Update filter subscriptions automatically</div>
+                  <p class="setting-desc" data-i18n="generalAutoUpdateDesc">Check enabled subscriptions once a day. Bundled rules update with the extension.</p>
+                </div>
+                <label class="switch"><input id="set-auto-update" type="checkbox" data-i18n-aria-label="generalAutoUpdate" /><span class="switch-track"><span class="switch-thumb"></span></span></label>
+              </div>
+            </div>
+            <p class="notice notice-info section-note" data-i18n="generalPrivacyNote">DinoBlock has no accounts, no analytics, and no browsing-history upload. Settings and counters stay on this device.</p>
+          </section>
+
+          <!-- AD BLOCKING -->
+          <section id="section-ads" class="settings-section" data-section="ads">
+            <div class="section-head">
+              <h2 data-i18n="adsTitle">Ad Blocking</h2>
+              <p data-i18n="adsDescription">Block ad requests with declarativeNetRequest and hide ad elements with cosmetic filters.</p>
+            </div>
+            <div class="card">
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="adsEnable">Enable ad blocking</div>
+                  <p class="setting-desc" data-i18n="adsEnableDesc">Controls ad network blocking and cosmetic ad hiding.</p>
+                </div>
+                <label class="switch"><input id="set-ads-enabled" type="checkbox" data-i18n-aria-label="adsEnable" /><span class="switch-track"><span class="switch-thumb"></span></span></label>
+              </div>
+              <div class="setting-row setting-row-stack">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="adsCategories">Filtering categories</div>
+                </div>
+                <div class="check-grid">
+                  <label class="check-card"><input id="set-ads-display" type="checkbox" /><span><strong data-i18n="adsDisplay">Display, banner, floating, and video ads</strong><em data-i18n="adsDisplayDesc">Blocks ad networks and hides common ad containers.</em></span></label>
+                  <label class="check-card"><input id="set-ads-popups" type="checkbox" /><span><strong data-i18n="adsPopups">Popup and popunder ads</strong><em data-i18n="adsPopupsDesc">Blocks known popup domains and hides popup ad elements.</em></span></label>
+                  <label class="check-card"><input id="set-ads-sponsored" type="checkbox" /><span><strong data-i18n="adsSponsored">Sponsored and promoted widgets</strong><em data-i18n="adsSponsoredDesc">Hides sponsored cards, promoted posts, and recommendation ad widgets.</em></span></label>
+                </div>
+              </div>
+              <div class="setting-row setting-row-stack">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="adsCustomRules">Custom blocking rules</div>
+                  <p class="setting-desc" data-i18n="adsCustomRulesDesc">One rule per line. Supported: ||domain^, @@||domain^ exceptions, and domain##selector cosmetic rules. Unsupported lines are reported and never run.</p>
+                </div>
+                <textarea id="custom-rules" class="textarea" spellcheck="false" data-i18n-placeholder="adsCustomRulesPlaceholder" data-i18n-aria-label="adsCustomRules"></textarea>
+                <div class="row-actions">
+                  <button id="save-custom-rules" class="btn btn-primary" type="button" data-i18n="adsApplyRules">Save and apply rules</button>
+                </div>
+                <div id="rules-report" class="rules-report"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="setting-row setting-row-stack">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="adsSiteControls">Website controls</div>
+                  <p class="setting-desc" data-i18n="adsSiteControlsDesc">Pause protection on a site, or turn individual modules off for that site. Subdomains match too.</p>
+                </div>
+                <div class="inline-form">
+                  <input id="add-site-input" class="input" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="example.com" data-i18n-placeholder="adsAddSitePlaceholder" data-i18n-aria-label="adsAddSiteAria" />
+                  <button id="add-site-button" class="btn" type="button" data-i18n="adsAddSite">Add site</button>
+                </div>
+                <div id="site-list" class="site-list"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- YOUTUBE -->
+          <section id="section-youtube" class="settings-section" data-section="youtube">
+            <div class="section-head">
+              <h2 data-i18n="youtubeTitle">YouTube Protection</h2>
+              <p data-i18n="youtubeDescription">A dedicated module for YouTube ad requests, ad slots, overlays, and Skip Ad buttons.</p>
+            </div>
+            <div class="card">
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="youtubeEnable">Enable YouTube protection</div>
+                  <p class="setting-desc" data-i18n="youtubeEnableDesc">Master switch for the YouTube module.</p>
+                </div>
+                <label class="switch"><input id="set-youtube-enabled" type="checkbox" data-i18n-aria-label="youtubeEnable" /><span class="switch-track"><span class="switch-thumb"></span></span></label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="youtubeBlockRequests">Block YouTube ad requests</div>
+                  <p class="setting-desc" data-i18n="youtubeBlockRequestsDesc">Blocks known YouTube ad endpoints and ad networks when YouTube is the page.</p>
+                </div>
+                <label class="switch"><input id="set-youtube-block" type="checkbox" data-i18n-aria-label="youtubeBlockRequests" /><span class="switch-track"><span class="switch-thumb"></span></span></label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="youtubeHideSlots">Hide ad slots and overlays</div>
+                  <p class="setting-desc" data-i18n="youtubeHideSlotsDesc">Hides homepage ads, sidebar ads, in-feed ads, Shorts ad slots, and player overlays.</p>
+                </div>
+                <label class="switch"><input id="set-youtube-hide" type="checkbox" data-i18n-aria-label="youtubeHideSlots" /><span class="switch-track"><span class="switch-thumb"></span></span></label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="youtubeAutoSkip">Click Skip Ad automatically</div>
+                  <p class="setting-desc" data-i18n="youtubeAutoSkipDesc">Clicks YouTube's own Skip Ad button when it appears. DinoBlock never seeks inside a video or reloads the player.</p>
+                </div>
+                <label class="switch"><input id="set-youtube-skip" type="checkbox" data-i18n-aria-label="youtubeAutoSkip" /><span class="switch-track"><span class="switch-thumb"></span></span></label>
+              </div>
+            </div>
+            <div class="card status-card">
+              <h3 class="card-title" data-i18n="youtubeStatus">Module status</h3>
+              <div class="kv-list">
+                <div class="kv"><span data-i18n="youtubeModuleLabel">YouTube module</span><strong id="yt-status-enabled" class="badge">—</strong></div>
+                <div class="kv"><span data-i18n="youtubeRulesetLabel">Network ruleset</span><strong id="yt-status-rules" class="badge">—</strong></div>
+                <div class="kv"><span data-i18n="youtubeSessionEventsLabel">YouTube events counted this session</span><strong id="yt-status-stats">0</strong></div>
+              </div>
+            </div>
+            <div class="notice notice-warning section-note">
+              <strong data-i18n="youtubeCompatibility">Compatibility notes</strong>
+              <p data-i18n="youtubeCompatibilityText">YouTube changes its player often. DinoBlock does not promise 100% ad blocking. Unskippable ads may play until YouTube shows a Skip button. Server-side inserted ads cannot be blocked by a browser extension. YouTube may show anti-adblock messages or limit playback when it detects blocking. If playback breaks, turn off YouTube protection. DinoBlock never blocks googlevideo.com video streams.</p>
+            </div>
+            <p class="hint section-note" data-i18n="youtubeTestNote">Test YouTube separately from general ad blocking. Normal playback, seeking, fullscreen, subtitles, playlists, comments, search, and Shorts must keep working.</p>
+          </section>
+
+          <!-- COOKIES -->
+          <section id="section-cookies" class="settings-section" data-section="cookies">
+            <div class="section-head">
+              <h2 data-i18n="cookiesTitle">Cookie Management</h2>
+              <p data-i18n="cookiesDescription">Reduce cookie interruptions without ever accepting optional tracking cookies for you.</p>
+            </div>
+            <div class="card">
+              <div class="setting-row setting-row-stack">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="cookiesMode">Operating mode</div>
+                </div>
+                <div class="choice-grid">
+                  <label class="choice-card"><input type="radio" name="cookie-mode" value="auto" /><span><strong data-i18n="cookiesAuto">Automatic rejection</strong><em data-i18n="cookiesAutoDesc">Find explicit Reject, Decline, or Only necessary buttons in cookie banners and click them. Never clicks Accept.</em></span></label>
+                  <label class="choice-card"><input type="radio" name="cookie-mode" value="manual" /><span><strong data-i18n="cookiesManual">Manual management</strong><em data-i18n="cookiesManualDesc">DinoBlock does not touch cookie banners. You decide on each site.</em></span></label>
+                  <label class="choice-card"><input type="radio" name="cookie-mode" value="disabled" /><span><strong data-i18n="cookiesDisabled">Disabled</strong><em data-i18n="cookiesDisabledDesc">Turn off all cookie consent handling.</em></span></label>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="cookiesStatsLabel">Cookie prompts handled this session</div>
+                </div>
+                <strong id="cookie-session-count" class="stat-pill">0</strong>
+              </div>
+            </div>
+            <div class="notice section-note">
+              <strong data-i18n="cookiesSafety">Safety rules</strong>
+              <p data-i18n="cookiesSafetyText">DinoBlock never accepts optional cookies, never invents consent, and never hides a mandatory consent dialog. If a banner has no reject option, DinoBlock leaves it alone. Cookie walls that require payment or acceptance are not bypassed.</p>
+            </div>
+          </section>
+
+          <!-- DISTRACTIONS -->
+          <section id="section-distractions" class="settings-section" data-section="distractions">
+            <div class="section-head">
+              <h2 data-i18n="distractionsTitle">Distraction Blocking</h2>
+              <p data-i18n="distractionsDescription">Hide non-essential prompts and widgets. Security warnings, sign-in prompts, and critical notices are never targeted.</p>
+            </div>
+            <div class="card">
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="distractionsEnable">Enable distraction blocking</div>
+                  <p class="setting-desc" data-i18n="distractionsEnableDesc">Master switch for the categories below.</p>
+                </div>
+                <label class="switch"><input id="set-dist-enabled" type="checkbox" data-i18n-aria-label="distractionsEnable" /><span class="switch-track"><span class="switch-thumb"></span></span></label>
+              </div>
+              <div class="setting-row setting-row-stack">
+                <div class="check-grid">
+                  <label class="check-card"><input id="set-dist-newsletter" type="checkbox" /><span><strong data-i18n="distractionsNewsletter">Newsletter popups</strong><em data-i18n="distractionsNewsletterDesc">Subscription modals and newsletter overlays.</em></span></label>
+                  <label class="check-card"><input id="set-dist-popups" type="checkbox" /><span><strong data-i18n="distractionsPopups">Promotional popups</strong><em data-i18n="distractionsPopupsDesc">Exit-intent, discount, and sales popups.</em></span></label>
+                  <label class="check-card"><input id="set-dist-social" type="checkbox" /><span><strong data-i18n="distractionsSocial">Social widgets</strong><em data-i18n="distractionsSocialDesc">Share bars, follow buttons, and embedded social widgets.</em></span></label>
+                  <label class="check-card"><input id="set-dist-promos" type="checkbox" /><span><strong data-i18n="distractionsPromos">Promotional overlays</strong><em data-i18n="distractionsPromosDesc">Promo bars, sale banners, and floating offers.</em></span></label>
+                  <label class="check-card"><input id="set-dist-notifications" type="checkbox" /><span><strong data-i18n="distractionsNotifications">Notification prompts</strong><em data-i18n="distractionsNotificationsDesc">Custom push-notification and permission prompts.</em></span></label>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- PRIVACY -->
+          <section id="section-privacy" class="settings-section" data-section="privacy">
+            <div class="section-head">
+              <h2 data-i18n="privacyTitle">Privacy Protection</h2>
+              <p data-i18n="privacyDescription">Block known analytics and tracking requests locally, before they reach the network.</p>
+            </div>
+            <div class="card">
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="privacyEnable">Enable tracker filtering</div>
+                  <p class="setting-desc" data-i18n="privacyEnableDesc">Blocks known analytics, measurement, and advertising tracker domains.</p>
+                </div>
+                <label class="switch"><input id="set-privacy-enabled" type="checkbox" data-i18n-aria-label="privacyEnable" /><span class="switch-track"><span class="switch-thumb"></span></span></label>
+              </div>
+            </div>
+            <div class="notice notice-info section-note">
+              <strong data-i18n="privacyLocalTitle">Local by design</strong>
+              <p data-i18n="privacyLocalText">Filtering runs on your device. DinoBlock has no accounts, no telemetry, no browsing-history upload, and no data sales. The only network requests are filter-list downloads that you enable.</p>
+              <button id="open-privacy-policy" class="btn btn-sm" type="button" data-i18n="privacyPolicyLink">Read the privacy policy</button>
+            </div>
+          </section>
+
+          <!-- FILTER LISTS -->
+          <section id="section-filters" class="settings-section" data-section="filters">
+            <div class="section-head">
+              <h2 data-i18n="filtersTitle">Filter Lists</h2>
+              <p data-i18n="filtersDescription">Bundled rules work offline. Optional subscriptions add more coverage and are disabled by default.</p>
+            </div>
+            <div class="card">
+              <h3 class="card-title" data-i18n="filtersBundled">Bundled rulesets</h3>
+              <div id="bundled-list" class="list"></div>
+              <div class="filter-update-row">
+                <div>
+                  <div class="setting-title" data-i18n="filtersLastUpdate">Last successful subscription update</div>
+                  <div id="filters-last-update" class="setting-desc">—</div>
+                  <div id="filters-status" class="hint"></div>
+                </div>
+                <button id="update-filters" class="btn btn-primary" type="button" data-i18n="filtersUpdateButton">Update Filters</button>
+              </div>
+              <div id="filters-validation" class="hint"></div>
+              <div id="filters-dynamic-count" class="hint"></div>
+            </div>
+
+            <div class="card">
+              <h3 class="card-title" data-i18n="filtersSubscriptions">Subscriptions</h3>
+              <p class="setting-desc" data-i18n="filtersSubscriptionsDesc">Enabling a list asks Chrome for access to its host. DinoBlock downloads the list, converts compatible network rules, validates them, and keeps the old copy if an update fails.</p>
+              <div id="subscriptions-list" class="list"></div>
+              <div class="divider"></div>
+              <h4 class="card-subtitle" data-i18n="filtersAddTitle">Add a subscription</h4>
+              <p class="setting-desc" data-i18n="filtersAddDesc">HTTPS only. Supported input: Adblock Plus style network rules (domain anchors, resource types, third-party, domain options, exceptions). Cosmetic and scriptlet rules are counted but not converted.</p>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="sub-name" data-i18n="filtersAddName">List name</label>
+                  <input id="sub-name" class="input" type="text" maxlength="80" autocomplete="off" data-i18n-placeholder="filtersAddNamePlaceholder" />
+                </div>
+                <div class="field">
+                  <label for="sub-url" data-i18n="filtersAddUrl">List URL</label>
+                  <input id="sub-url" class="input" type="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://example.com/filters.txt" />
+                </div>
+                <div class="field">
+                  <label for="sub-category" data-i18n="filtersAddCategory">Count blocked requests as</label>
+                  <select id="sub-category" class="select">
+                    <option value="ads" data-i18n="filtersCategoryAds">Ads</option>
+                    <option value="privacy" data-i18n="filtersCategoryPrivacy">Trackers</option>
+                    <option value="distractions" data-i18n="filtersCategoryDistractions">Distractions</option>
+                  </select>
+                </div>
+                <div class="field field-action">
+                  <button id="add-subscription" class="btn" type="button" data-i18n="filtersAddButton">Add and update</button>
+                </div>
+              </div>
+            </div>
+            <p class="hint section-note" data-i18n="filtersLicenseNote">EasyList, EasyPrivacy, and EasyList Cookie are dual-licensed under GPLv3 or CC BY-SA 3.0 by the EasyList authors. They are not bundled with DinoBlock; DinoBlock only downloads them if you enable them. DinoBlock's own bundled rules are original MIT-licensed data.</p>
+          </section>
+
+          <!-- STATISTICS -->
+          <section id="section-statistics" class="settings-section" data-section="statistics">
+            <div class="section-head">
+              <h2 data-i18n="statsTitle">Statistics</h2>
+              <p data-i18n="statsDescription">Counters use real matched rules and page events. They are not simulated.</p>
+            </div>
+            <div class="stats-columns">
+              <div class="card">
+                <h3 class="card-title" data-i18n="statsSession">Current session</h3>
+                <div class="kv-list">
+                  <div class="kv"><span data-i18n="statsAds">Ads blocked</span><strong id="stat-session-ads">0</strong></div>
+                  <div class="kv"><span data-i18n="statsTrackers">Trackers blocked</span><strong id="stat-session-trackers">0</strong></div>
+                  <div class="kv"><span data-i18n="statsCookies">Cookie prompts handled</span><strong id="stat-session-cookies">0</strong></div>
+                  <div class="kv"><span data-i18n="statsDistractions">Distraction elements hidden</span><strong id="stat-session-distractions">0</strong></div>
+                  <div class="kv kv-muted"><span data-i18n="statsYoutube">YouTube events (included in ads)</span><strong id="stat-session-youtube">0</strong></div>
+                  <div class="kv kv-muted"><span data-i18n="statsCosmetic">Cosmetic elements hidden (included in ads)</span><strong id="stat-session-cosmetic">0</strong></div>
+                  <div class="kv kv-total"><span data-i18n="statsSessionTotal">Session total</span><strong id="stat-session-total">0</strong></div>
+                </div>
+              </div>
+              <div class="card">
+                <h3 class="card-title" data-i18n="statsTotal">All time</h3>
+                <div class="kv-list">
+                  <div class="kv"><span data-i18n="statsAds">Ads blocked</span><strong id="stat-total-ads">0</strong></div>
+                  <div class="kv"><span data-i18n="statsTrackers">Trackers blocked</span><strong id="stat-total-trackers">0</strong></div>
+                  <div class="kv"><span data-i18n="statsCookies">Cookie prompts handled</span><strong id="stat-total-cookies">0</strong></div>
+                  <div class="kv"><span data-i18n="statsDistractions">Distraction elements hidden</span><strong id="stat-total-distractions">0</strong></div>
+                  <div class="kv kv-muted"><span data-i18n="statsYoutube">YouTube events (included in ads)</span><strong id="stat-total-youtube">0</strong></div>
+                  <div class="kv kv-muted"><span data-i18n="statsCosmetic">Cosmetic elements hidden (included in ads)</span><strong id="stat-total-cosmetic">0</strong></div>
+                  <div class="kv kv-total"><span data-i18n="statsAllTimeTotal">All-time total</span><strong id="stat-total-total">0</strong></div>
+                </div>
+              </div>
+            </div>
+            <div class="row-actions">
+              <button id="reset-session" class="btn" type="button" data-i18n="statsResetSession">Reset session counters</button>
+              <button id="reset-total" class="btn" type="button" data-i18n="statsResetTotal">Reset all-time counters</button>
+              <button id="reset-all" class="btn btn-danger" type="button" data-i18n="statsResetAll">Clear all local statistics</button>
+            </div>
+            <p class="notice section-note" data-i18n="statsNote">Chrome does not give packed extensions real-time rule match events. DinoBlock uses debug events when Chrome provides them, and otherwise syncs matched rules when the popup opens and once a minute. Counts can lag in packed builds. Cosmetic counts cover the top frame only.</p>
+          </section>
+
+          <!-- ADVANCED -->
+          <section id="section-advanced" class="settings-section" data-section="advanced">
+            <div class="section-head">
+              <h2 data-i18n="advancedTitle">Advanced</h2>
+              <p data-i18n="advancedDescription">Back up your configuration, inspect diagnostics, or reset DinoBlock.</p>
+            </div>
+            <div class="card">
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="advancedExport">Export configuration</div>
+                  <p class="setting-desc" data-i18n="advancedExportDesc">Download settings, site exceptions, custom rules, and subscriptions as JSON. Statistics and cached lists are not included.</p>
+                </div>
+                <button id="export-config" class="btn" type="button" data-i18n="advancedExportButton">Export JSON</button>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="advancedImport">Import configuration</div>
+                  <p class="setting-desc" data-i18n="advancedImportDesc">Load a DinoBlock JSON export. Invalid files are rejected.</p>
+                </div>
+                <input id="import-file" class="sr-only" type="file" accept=".json,application/json" />
+                <button id="import-config" class="btn" type="button" data-i18n="advancedImportButton">Import JSON</button>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="adsCustomRules">Custom blocking rules</div>
+                  <p class="setting-desc" data-i18n="adsCustomRulesDesc">One rule per line. Supported: ||domain^, @@||domain^ exceptions, and domain##selector cosmetic rules. Unsupported lines are reported and never run.</p>
+                </div>
+                <button id="go-custom-rules" class="btn" type="button" data-i18n="advancedEditCustomRules">Edit custom rules</button>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="advancedReset">Reset settings</div>
+                  <p class="setting-desc" data-i18n="advancedResetDesc">Restore all settings to defaults and remove site exceptions, custom rules, and cached subscriptions. Statistics are kept.</p>
+                </div>
+                <button id="reset-settings" class="btn btn-danger" type="button" data-i18n="advancedResetButton">Reset settings</button>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head-row">
+                <div>
+                  <h3 class="card-title" data-i18n="advancedDiagnostics">Diagnostic information</h3>
+                  <p class="setting-desc" data-i18n="advancedDiagnosticsDesc">Local technical details for troubleshooting. Nothing is uploaded.</p>
+                </div>
+                <button id="refresh-diagnostics" class="btn btn-sm" type="button" data-i18n="advancedRefreshDiagnostics">Refresh diagnostics</button>
+              </div>
+              <div id="diagnostics-list" class="kv-list diagnostics"></div>
+            </div>
+          </section>
+
+          <!-- ABOUT -->
+          <section id="section-about" class="settings-section" data-section="about">
+            <div class="about-hero card">
+              <img src="icons/icon-128.png" width="80" height="80" alt="" />
+              <div>
+                <h2>DinoBlock</h2>
+                <p class="about-slogan" data-i18n="aboutSlogan">Block Ads. Protect Privacy. Browse Freely.</p>
+                <p class="hint"><span data-i18n="aboutVersionLabel">Version</span> <span id="about-version">1.0.0</span></p>
+              </div>
+            </div>
+            <div class="card">
+              <p class="about-description" data-i18n="aboutDescription">DinoBlock is a powerful, privacy-focused browser extension from the DinoLinux project family, designed to block advertisements, trackers, cookie annoyances and unwanted distractions.</p>
+            </div>
+            <div class="card">
+              <h3 class="card-title" data-i18n="aboutFamilyTitle">Part of the DinoLinux Project Family</h3>
+              <p class="setting-desc" data-i18n="aboutFamilyText">DinoBlock shares the Dino identity with DinoLinux, an independent experimental Linux operating system project. DinoBlock is a separate project. DinoLinux is not required to use DinoBlock, and DinoBlock does not modify DinoLinux.</p>
+              <div class="link-row">
+                <a href="https://github.com/kongd6798-hue/DinoLinux" target="_blank" rel="noopener noreferrer" data-i18n="aboutDinolinux">DinoLinux repository</a>
+                <a href="https://github.com/kongd6798-hue" target="_blank" rel="noopener noreferrer" data-i18n="aboutGithubProfile">DinoBlock on GitHub (profile)</a>
+              </div>
+            </div>
+            <div class="about-grid">
+              <div class="card">
+                <h3 class="card-title" data-i18n="aboutLicense">License</h3>
+                <p class="setting-desc" data-i18n="aboutLicenseText">MIT License. DinoBlock is open source. Third-party filter lists keep their own licenses.</p>
+              </div>
+              <div class="card">
+                <h3 class="card-title" data-i18n="aboutPrivacy">Privacy policy</h3>
+                <button id="about-privacy" class="btn btn-sm" type="button" data-i18n="aboutPrivacyButton">Open privacy policy</button>
+              </div>
+              <div class="card">
+                <h3 class="card-title" data-i18n="aboutDocs">Documentation</h3>
+                <button id="about-docs" class="btn btn-sm" type="button" data-i18n="aboutDocsButton">Open documentation</button>
+              </div>
+            </div>
+            <p class="hint section-note" data-i18n="aboutDisclaimer">DinoBlock is not affiliated with, endorsed by, or sponsored by Google, YouTube, or any website. Chrome is a trademark of Google LLC.</p>
+          </section>
+        </main>
+      </div>
+    </div>
+    <script src="options.js"></script>
+  </body>
+</html>
