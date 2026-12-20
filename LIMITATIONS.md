@@ -1,6 +1,6 @@
 # Limitations
 
-- YouTube ad blocking is best-effort. YouTube changes its player and ad endpoints often. DinoBlock does not promise complete YouTube ad blocking and does not block `googlevideo.com` video streams. It also leaves `s.youtube.com` unblocked to avoid affecting watch behavior.
+- YouTube ad blocking is best-effort. YouTube changes its player and ad endpoints often. DinoBlock does not promise complete YouTube ad blocking and does not block `googlevideo.com` video streams. It also leaves `s.youtube.com` unblocked to avoid affecting watch behavior. During an ad, DinoBlock clicks skip or overlay close buttons and speeds up and mutes the ad. Server-side inserted ads cannot be blocked by a browser extension. If playback breaks, turn off YouTube protection.
 - JW Player library host `ssl.p.jwpcdn.com` is not blocked because it also serves the player itself. JW ad and analytics hosts `g.jwpsrv.com` and `prd.jwpltx.com` are blocked.
 - Some Adblock Plus rules are not compatible with declarativeNetRequest. Unsupported rules are counted and reported.
 - Cookie rejection requires a visible reject control. DinoBlock never accepts optional cookies and does not bypass cookie walls. Cross-origin consent iframes and closed shadow roots cannot be inspected.

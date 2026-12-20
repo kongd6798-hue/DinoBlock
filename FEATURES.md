@@ -28,9 +28,10 @@ DinoBlock is an independent Manifest V3 extension in the DinoLinux project famil
 
 ## YouTube protection
 
-- Blocks known YouTube ad requests, including `ads.youtube.com`, when YouTube is the page.
-- Hides homepage, sidebar, in-feed, Shorts, and player ad slots.
-- Clicks YouTube's own Skip Ad button when it appears.
+- Blocks known YouTube ad requests, including `ads.youtube.com`, `/api/stats/delayplay`, `/youtubei/v1/player/ad_break`, `googletagservices.com`, and `2mdn.net`, when YouTube is the page.
+- Hides homepage, sidebar, in-feed, Shorts, masthead, and player ad slots and overlays, including `.ytp-ad-player-overlay-instream-info`, `.ytp-ad-overlay-slot`, and `.ytp-ad-module`.
+- Clicks YouTube's own Skip Ad and overlay close buttons when they appear.
+- While an ad is playing, speeds it up and mutes it. Normal video playback rate and mute state are restored when the ad ends. DinoBlock never seeks inside a video or reloads the player.
 - Does not block googlevideo.com video streams and does not rewrite the YouTube player.
 
 ## Cookies and distractions

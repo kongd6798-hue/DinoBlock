@@ -21,7 +21,7 @@ Part of the DinoLinux Project Family
 - Targeted privacy rules for tracker domains and third-party analytics paths
 - Optional email marketing tracker filtering (on by default), live chat widget filtering, and consent manager script blocking (both off by default)
 - Precise script-path rules for ad scripts named `ads.js` and `pagead.js`
-- YouTube ad slot hiding and skip-button automation
+- YouTube ad slot hiding, skip-button automation, and mute-and-speed handling for ads
 - Automatic cookie-consent rejection where a clear reject option exists
 - Distraction blocking for newsletters, popups, social widgets, and promo overlays
 - Per-site exceptions, including a separate exception for optional fingerprinting protection
@@ -97,7 +97,7 @@ DinoBlock cannot change Chrome's Privacy Sandbox settings through supported exte
 
 ## Known limitations
 
-- YouTube advertising changes frequently. DinoBlock does not promise complete YouTube ad blocking and leaves `s.youtube.com` and `redirector.googlevideo.com` unblocked to avoid affecting watch behavior.
+- YouTube advertising changes frequently. DinoBlock does not promise complete YouTube ad blocking and leaves `s.youtube.com` and `redirector.googlevideo.com` unblocked to avoid affecting watch behavior. While an ad plays, DinoBlock clicks skip or close buttons and speeds up and mutes the ad; it never seeks the video and restores normal playback when the ad ends.
 - JW Player library host `ssl.p.jwpcdn.com` is not blocked because it also serves the player itself.
 - Not every Adblock Plus rule is compatible with declarativeNetRequest.
 - Cookie rejection depends on a visible reject control. Cross-origin consent iframes and closed shadow roots cannot be inspected.

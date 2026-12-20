@@ -236,6 +236,51 @@ check(
 );
 await scriptletPage.close();
 
+// 2c. Synthetic YouTube page: verify the packaged content script handles ads and restores playback.
+const ytPage = await context.newPage();
+await context.route('https://www.youtube.com/**', (route) =>
+  route.fulfill({
+    status: 200,
+    contentType: 'text/html; charset=utf-8',
+    body: `<!doctype html><title>YouTube test</title>
+      <div id="movie_player" class="html5-video-player">
+        <video class="html5-main-video"></video>
+        <button class="ytp-skip-ad-button" type="button">Skip</button>
+        <button class="ytp-ad-overlay-close-button" type="button">Close</button>
+      </div>
+      <script>
+        window.__skipClicks = 0;
+        window.__overlayClicks = 0;
+        document.querySelector('.ytp-skip-ad-button').addEventListener('click', () => { window.__skipClicks += 1; });
+        document.querySelector('.ytp-ad-overlay-close-button').addEventListener('click', () => { window.__overlayClicks += 1; });
+      </script>`,
+  }),
+);
+await ytPage.goto('https://www.youtube.com/watch?v=dinoblock-test', { waitUntil: 'domcontentloaded', timeout: 20000 });
+await wait(700);
+await ytPage.evaluate(() => document.getElementById('movie_player')?.classList.add('ad-showing'));
+await wait(1000);
+const ytAd = await ytPage.evaluate(() => ({
+  rate: document.querySelector('video')?.playbackRate ?? 0,
+  muted: document.querySelector('video')?.muted ?? false,
+  skipClicks: window.__skipClicks ?? 0,
+  overlayClicks: window.__overlayClicks ?? 0,
+}));
+check(
+  'youtubeAdAcceleratedMutedAndButtonsClicked',
+  ytAd.rate >= 8 && ytAd.muted === true && ytAd.skipClicks >= 1 && ytAd.overlayClicks >= 1,
+  JSON.stringify(ytAd),
+);
+await ytPage.evaluate(() => document.getElementById('movie_player')?.classList.remove('ad-showing'));
+await wait(900);
+const ytAfter = await ytPage.evaluate(() => ({
+  rate: document.querySelector('video')?.playbackRate ?? 0,
+  muted: document.querySelector('video')?.muted ?? true,
+}));
+check('youtubePlaybackRestoredAfterAd', ytAfter.rate === 1 && ytAfter.muted === false, JSON.stringify(ytAfter));
+await ytPage.close();
+await context.unroute('https://www.youtube.com/**');
+
 // 3. Live GitHub Update Manager: badge, channels, popup notice, notes, and unpacked action.
 let liveUpdate = false;
 const initialUpdate = await waitFor(async () => {

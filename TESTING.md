@@ -30,6 +30,7 @@ Unit tests cover:
 - Query cleaning: allowlist review (no login, checkout, or navigation keys), off-by-default behavior, 62 redirect rules, site exceptions, paused sites, and master switch.
 - Popup guard: ad-host and unactivated cross-site blocking, preservation of normal popups, login/OAuth/payment allowlists, same-site links, and restoration of the original `window.open`.
 - Scriptlet registration matches: exact HTTPS apex and `www` hosts, global opt-out, and per-site opt-out.
+- YouTube helpers, additional ad selectors, and the new YouTube ad endpoint/network rules, including checks that googlevideo.com and s.youtube.com stay unblocked.
 
 ## End-to-end tests
 
@@ -56,6 +57,7 @@ The test uses a temporary browser profile. It does not change the normal browser
 - Scriptlet runtime in Chromium: the packaged script blocks ad-host popunders, allows allowlisted OAuth/payment hosts, `about:blank`, and user-clicked external popups, and blocks ad-host clicks. Unactivated cross-site blocking is covered by unit tests because headless Chromium reports transient user activation as active.
 - Query cleaning: 62 dynamic redirect rules, tracking parameters on direct navigation and on a 302 redirect are removed, unrelated parameters and fragments stay, normal links, search queries, login redirects, affiliate product links, and signed URLs stay unchanged, and a `127.0.0.1` site exception preserves original URLs.
 - Live Update Manager against the GitHub Releases API: startup check, stable channel ignoring pre-releases, badge clearing with no update, development channel finding the `v1.3.0` pre-release, red `!` badge and version title, official asset and SHA-256 metadata, English and Italian popup notices with dynamic version, release notes display, unpacked Update action returning the official asset URL and manual-update message, UI action message, Later hiding the notice while keeping the badge, switching back to stable clearing the badge, and installed-version verification.
+- Synthetic YouTube page served on `https://www.youtube.com/watch` with a fake player: adding `ad-showing` makes the packaged content script speed up and mute the ad, click the Skip and overlay close buttons, and removing the ad state restores playback rate and mute state.
 - Options page renders the new scriptlet, query-cleaning, and update controls without page errors.
 
 If GitHub is unreachable, the live update section is skipped and the script prints a skip message; unit tests still cover update offline and rate-limit logic.
@@ -153,7 +155,7 @@ These checks confirm page loading and absence of page-level script errors. They 
 
 ## YouTube playback check
 
-A live Playwright Chromium check on `https://www.youtube.com/watch?v=jNQXAC9IVRw` with DinoBlock 1.3.0 default settings showed:
+DinoBlock 1.4.0 adds mute-and-speed ad handling and more YouTube rules and selectors. The automated matrix tests this on a synthetic YouTube player page; a live playback check was not repeated after the change. The earlier live check with DinoBlock 1.3.0 on `https://www.youtube.com/watch?v=jNQXAC9IVRw` showed:
 
 - Video loaded, `readyState` 4, duration 19.02 seconds, no media or page errors.
 - Playback advanced to about 1.7 seconds with the extension loaded and about 2.7 seconds without the extension in the same headless setup. The headless player paused in both cases.

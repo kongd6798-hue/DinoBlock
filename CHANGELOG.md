@@ -2,7 +2,7 @@
 
 ## 1.4.0
 
-Advanced privacy fixes, optional tracking-parameter cleaning, popup scriptlet protection, and a GitHub Update Manager. Bundled rules increased from 400 to 406.
+Advanced privacy fixes, optional tracking-parameter cleaning, popup scriptlet protection, and a GitHub Update Manager. Bundled rules increased from 400 to 410.
 
 - Added third-party EFF Cover Your Tracks simulator hosts (`trackersimulator.org`, `eviltracker.net`, `do-not-tracker.org`) to privacy rules. An actual EFF run now reports tracking ads blocked and invisible trackers blocked.
 - Added narrow error-monitoring and ad-creative rules for AdBlock Tester gaps: `js.sentry-cdn.com`, `d2wy8f7a9ursnm.cloudfront.net`, and the path `/banners/pr_advertising_ads_banner.` for image, object, and other requests. Measured AdBlock Tester score improved from 70/100 to 87/100; obsolete Flash file loading still fails.
@@ -12,7 +12,8 @@ Advanced privacy fixes, optional tracking-parameter cleaning, popup scriptlet pr
 - Added per-site `scriptlets` and `queryCleaning` exceptions, settings, options UI, and English and Italian locale strings.
 - Added unit tests for update version/security/fetch logic, query-cleaning rules and exceptions, and popup guard decisions. Added an E2E regression matrix covering scriptlet registration and runtime guard behavior, query cleaning on redirects, searches, login, affiliate, signed URLs, fragments, exceptions, and live Update Manager behavior.
 - Updated README, FEATURES, TESTING, LIMITATIONS, ARCHITECTURE, options documentation, and privacy documentation.
-- Verified in Playwright Chromium 161: EFF default blocks tracking ads and invisible trackers, measured fingerprint baseline 16.67 bits (nearly unique) vs optional fingerprinting plus GPC 18.26 bits (unique); AdBlock Tester 87/100; `npm run test:all` passes.
+- Strengthened YouTube protection without changing version 1.4.0: added four YouTube ad rules (`/api/stats/delayplay`, `youtubei.googleapis.com/youtubei/v1/player/ad_break`, `googletagservices.com`, and `2mdn.net`), more ad-slot and player-overlay selectors, skip/overlay close-button retries, and mute-and-speed handling for ads while they play. Normal video playback rate and mute state are restored when the ad ends. DinoBlock still never seeks inside a video, reloads the player, or blocks googlevideo.com streams.
+- Verified in Playwright Chromium 161: EFF default blocks tracking ads and invisible trackers, measured fingerprint baseline 16.67 bits (nearly unique) vs optional fingerprinting plus GPC 18.26 bits (unique); AdBlock Tester 87/100; synthetic YouTube ad test passes; `npm run test:all` passes.
 
 ## 1.3.0
 

@@ -413,9 +413,13 @@
     { "domain": "youtube.com", "path": "/api/stats/atr" },
     { "domain": "youtube.com", "path": "/youtubei/v1/player/ad_break" },
     { "domain": "youtube.com", "path": "/api/stats/adbreak" },
+    { "domain": "youtube.com", "path": "/api/stats/delayplay" },
+    { "domain": "youtubei.googleapis.com", "path": "/youtubei/v1/player/ad_break" },
     { "domain": "doubleclick.net" },
     { "domain": "googlesyndication.com" },
     { "domain": "googleadservices.com" },
+    { "domain": "googletagservices.com" },
+    { "domain": "2mdn.net" },
     { "domain": "imasdk.googleapis.com" },
     { "domain": "ads.youtube.com" }
   ]
