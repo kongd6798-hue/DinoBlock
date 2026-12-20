@@ -75,6 +75,7 @@ export function normalizeSettings(raw: unknown): Settings {
   const distRaw = isRecord(raw.distractions) ? raw.distractions : {};
   const privacyRaw = isRecord(raw.privacy) ? raw.privacy : {};
   const fingerprintingRaw = isRecord(raw.fingerprinting) ? raw.fingerprinting : {};
+  const gpcRaw = isRecord(raw.gpc) ? raw.gpc : {};
 
   const siteOverrides: Record<string, SiteOverride> = {};
   if (isRecord(raw.siteOverrides)) {
@@ -119,8 +120,14 @@ export function normalizeSettings(raw: unknown): Settings {
       promos: bool(distRaw.promos, defaults.distractions.promos),
       notifications: bool(distRaw.notifications, defaults.distractions.notifications),
     },
-    privacy: { enabled: bool(privacyRaw.enabled, defaults.privacy.enabled) },
+    privacy: {
+      enabled: bool(privacyRaw.enabled, defaults.privacy.enabled),
+      emailTracking: bool(privacyRaw.emailTracking, defaults.privacy.emailTracking),
+      liveChat: bool(privacyRaw.liveChat, defaults.privacy.liveChat),
+      consentManagers: bool(privacyRaw.consentManagers, defaults.privacy.consentManagers),
+    },
     fingerprinting: { enabled: bool(fingerprintingRaw.enabled, defaults.fingerprinting.enabled) },
+    gpc: { enabled: bool(gpcRaw.enabled, defaults.gpc.enabled) },
     customRules: typeof raw.customRules === 'string' ? raw.customRules.slice(0, MAX_CUSTOM_RULES_LENGTH) : '',
     siteOverrides,
     subscriptions,
@@ -201,7 +208,7 @@ export function mergeSettingsPatch(base: Settings, patch: unknown): Settings {
   ] as const) {
     if (key in patch) merged[key] = patch[key];
   }
-  for (const key of ['ads', 'youtube', 'cookies', 'distractions', 'privacy', 'fingerprinting'] as const) {
+  for (const key of ['ads', 'youtube', 'cookies', 'distractions', 'privacy', 'fingerprinting', 'gpc'] as const) {
     if (isRecord(patch[key])) {
       const baseSection = base[key] as unknown as Record<string, unknown>;
       const nextSection: Record<string, unknown> = { ...baseSection, ...(patch[key] as Record<string, unknown>) };

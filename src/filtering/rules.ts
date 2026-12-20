@@ -1,5 +1,5 @@
 import { domainMatches, normalizeDomain } from '../core/domain';
-import { FILTER_DATA, disabledNetworkCategories, filterConditionFor } from './domains';
+import { FILTER_DATA, disabledNetworkCategories, filterConditionFor, type FilterCategory } from './domains';
 import { ALL_RESOURCE_TYPES, SUBRESOURCE_TYPES, compileCustomRules, ruleKey, subscriptionCategoryToRuleCategory } from './parser';
 import type {
   DnrResourceType,
@@ -12,13 +12,16 @@ import type {
   SubscriptionCacheEntry,
 } from '../core/types';
 
-export const STATIC_RULESET_IDS = ['ads', 'popups', 'privacy', 'youtube'] as const;
+export const STATIC_RULESET_IDS = ['ads', 'popups', 'privacy', 'email', 'livechat', 'consent', 'youtube'] as const;
 export type StaticRulesetId = (typeof STATIC_RULESET_IDS)[number];
 
 export const RULESET_CATEGORY: Record<StaticRulesetId, RuleCategory> = {
   ads: 'ads',
   popups: 'ads',
   privacy: 'trackers',
+  email: 'trackers',
+  livechat: 'trackers',
+  consent: 'trackers',
   youtube: 'youtube',
 };
 
@@ -30,6 +33,7 @@ export const MAX_SITE_CATEGORY_OVERRIDES = 30;
 export const MAX_SITE_ALLOW_RULES = 100;
 
 export const DYNAMIC_ID_RANGES = {
+  gpc: { start: 9_000, end: 9_099 },
   custom: { start: 10_000, end: 19_999 },
   siteAllow: { start: 20_000, end: 20_999 },
   siteCategory: { start: 21_000, end: 29_999 },
@@ -38,19 +42,22 @@ export const DYNAMIC_ID_RANGES = {
 } as const;
 
 const VALID_RESOURCE_TYPES = new Set<string>(ALL_RESOURCE_TYPES);
-const VALID_ACTION_TYPES = new Set(['block', 'allow', 'allowAllRequests', 'upgradeScheme']);
+const VALID_ACTION_TYPES = new Set(['block', 'allow', 'allowAllRequests', 'upgradeScheme', 'modifyHeaders']);
 const RULE_DOMAIN_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
 
 export interface StaticRuleSets {
   ads: DnrRule[];
   popups: DnrRule[];
   privacy: DnrRule[];
+  email: DnrRule[];
+  livechat: DnrRule[];
+  consent: DnrRule[];
   youtube: DnrRule[];
 }
 
 function buildRulesForEntries(
   entries: FilterEntry[],
-  category: 'ads' | 'popups' | 'privacy' | 'youtube',
+  category: FilterCategory,
   priority: number,
 ): DnrRule[] {
   const rules: DnrRule[] = [];
@@ -63,7 +70,7 @@ function buildRulesForEntries(
       resourceTypes: entry.resourceTypes?.length
         ? [...entry.resourceTypes]
         : isPopup
-          ? ['main_frame']
+          ? ['main_frame', ...SUBRESOURCE_TYPES]
           : [...SUBRESOURCE_TYPES],
     };
     if (entry.domainType) condition.domainType = entry.domainType;
@@ -87,6 +94,9 @@ export function generateStaticRuleSets(data: FilterData = FILTER_DATA): StaticRu
     ads: buildRulesForEntries(data.ads, 'ads', 1),
     popups: buildRulesForEntries(data.popups, 'popups', 1),
     privacy: buildRulesForEntries(data.privacy, 'privacy', 1),
+    email: buildRulesForEntries(data.email, 'email', 1),
+    livechat: buildRulesForEntries(data.livechat, 'livechat', 1),
+    consent: buildRulesForEntries(data.consent, 'consent', 1),
     youtube: buildRulesForEntries(data.youtube, 'youtube', 2),
   };
 }
@@ -139,6 +149,34 @@ export function validateDnrRule(rule: unknown, index = 0): string[] {
     if (!Array.isArray(types) || types.length === 0 || types.some((t) => t !== 'main_frame' && t !== 'sub_frame')) {
       errors.push(`${prefix} allowAllRequests needs only main_frame/sub_frame resource types.`);
     }
+  } else if (action.type === 'modifyHeaders') {
+    const validateHeaders = (headers: unknown, field: string, requireValue: boolean) => {
+      if (!Array.isArray(headers) || headers.length === 0) {
+        errors.push(`${prefix}.action.${field} must be a non-empty array.`);
+        return;
+      }
+      for (const item of headers) {
+        if (typeof item !== 'object' || item === null) {
+          errors.push(`${prefix}.action.${field} has an invalid entry.`);
+          continue;
+        }
+        const h = item as Record<string, unknown>;
+        if (typeof h.header !== 'string' || !h.header.trim() || /[\u0000-\u001f\u007f]/.test(h.header)) {
+          errors.push(`${prefix}.action.${field} has an invalid header name.`);
+        }
+        if (h.operation !== 'append' && h.operation !== 'set' && h.operation !== 'remove') {
+          errors.push(`${prefix}.action.${field} has an invalid operation.`);
+        }
+        if (requireValue && typeof h.value !== 'string') {
+          errors.push(`${prefix}.action.${field} needs a string value.`);
+        }
+      }
+    };
+    if (action.requestHeaders === undefined && action.responseHeaders === undefined) {
+      errors.push(`${prefix} modifyHeaders needs requestHeaders or responseHeaders.`);
+    }
+    if (action.requestHeaders !== undefined) validateHeaders(action.requestHeaders, 'requestHeaders', true);
+    if (action.responseHeaders !== undefined) validateHeaders(action.responseHeaders, 'responseHeaders', true);
   }
 
   const condition = r.condition as Record<string, unknown> | undefined;
@@ -231,7 +269,12 @@ export function enabledStaticRulesets(settings: Settings): StaticRulesetId[] {
   const ids: StaticRulesetId[] = [];
   if (settings.ads.enabled && settings.ads.categories.display) ids.push('ads');
   if (settings.ads.enabled && settings.ads.categories.popups) ids.push('popups');
-  if (settings.privacy.enabled) ids.push('privacy');
+  if (settings.privacy.enabled) {
+    ids.push('privacy');
+    if (settings.privacy.emailTracking) ids.push('email');
+    if (settings.privacy.liveChat) ids.push('livechat');
+    if (settings.privacy.consentManagers) ids.push('consent');
+  }
   if (settings.youtube.enabled && settings.youtube.blockAdRequests) ids.push('youtube');
   return ids;
 }
@@ -302,6 +345,19 @@ export function buildDynamicRules(input: DynamicBuildInput): DynamicBuildResult 
     siteAllowCount += 1;
   }
 
+  // 1b. Global Privacy Control HTTP header. Chrome applies it when the user grants host access.
+  if (settings.gpc.enabled) {
+    addRule({
+      id: DYNAMIC_ID_RANGES.gpc.start,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [{ header: 'Sec-GPC', operation: 'set', value: '1' }],
+      },
+      condition: { urlFilter: '*', resourceTypes: [...ALL_RESOURCE_TYPES] },
+    });
+  }
+
   // 2. Per-site category allow rules (best effort for network categories).
   let siteCategoryCount = 0;
   let siteIndex = 0;
@@ -330,7 +386,7 @@ export function buildDynamicRules(input: DynamicBuildInput): DynamicBuildResult 
           condition: {
             ...filterConditionFor(entry),
             initiatorDomains: [domain],
-            resourceTypes: category === 'popups' ? ['main_frame'] : [...SUBRESOURCE_TYPES],
+            resourceTypes: category === 'popups' ? ['main_frame', ...SUBRESOURCE_TYPES] : [...SUBRESOURCE_TYPES],
           },
         };
         if (addRule(rule)) {

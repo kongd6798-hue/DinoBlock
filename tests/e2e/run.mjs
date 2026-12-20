@@ -35,15 +35,32 @@ const server = http.createServer((req, res) => {
     <img src="https://an.yandex.ru/system/context.js">
     <img src="https://ads.youtube.com/pagead/adview?x=1">
     <img src="https://stats.wp.com/e-1.js">
+    <img src="https://www.anrdoezrs.net/click?x=1">
+    <img src="https://fpjs.io/?x=1">
+    <img src="https://telemetry.microsoft.com/?x=1">
+    <img src="https://track.hubspot.com/?x=1">
+    <img src="https://dai.google.com/?x=1">
+    <img src="https://cdn.cookielaw.org/?x=1">
+    <img src="https://widget.intercom.io/?x=1">
     <img src="http://127.0.0.1:${secondPort}/analytics/collect?x=1">
     <img src="http://127.0.0.1:${secondPort}/decoy/beacon?x=1">
     <script src="/js/widget/ads.js"></script>
     <script src="/downloads.js"></script>
     <div class="ad-banner">ad</div>
     <div class="adsbox">ad</div>
-    <div class="cookie-banner"><button id="cookie-reject" type="button">Reject all</button></div>
+    <div class="cookie-banner"><button id="cookie-accept" type="button">Accept all</button><button id="cookie-reject" type="button">Reject all</button></div>
+    <div id="usercentrics-root" style="position:fixed;left:0;top:0;width:320px;height:120px"></div>
     <script>
       document.getElementById('cookie-reject').addEventListener('click', (event) => {
+        event.currentTarget.dataset.clicked = 'true';
+      });
+      document.getElementById('cookie-accept').addEventListener('click', (event) => {
+        event.currentTarget.dataset.clicked = 'true';
+      });
+      const shadowHost = document.getElementById('usercentrics-root');
+      const shadowRoot = shadowHost.attachShadow({ mode: 'open' });
+      shadowRoot.innerHTML = '<button id="uc-deny-all-button" data-testid="uc-deny-all-button" type="button">Alle ablehnen</button>';
+      shadowRoot.querySelector('button').addEventListener('click', (event) => {
         event.currentTarget.dataset.clicked = 'true';
       });
       setTimeout(() => {
@@ -73,23 +90,35 @@ const page = await context.newPage();
 const failed = [];
 page.on('requestfailed', (request) => failed.push(request.url()));
 await page.goto(`http://localhost:${port}/`, { waitUntil: 'networkidle', timeout: 20000 });
-await page.waitForTimeout(1500);
+await page.waitForTimeout(2800);
 
+const expectedBlocked = [
+  'pagead2.googlesyndication.com',
+  'an.yandex.ru',
+  'ads.youtube.com',
+  'stats.wp.com',
+  'www.anrdoezrs.net',
+  'fpjs.io',
+  'telemetry.microsoft.com',
+  'track.hubspot.com',
+  'dai.google.com',
+  `127.0.0.1:${secondPort}/analytics/collect`,
+  '/js/widget/ads.js',
+];
 const blocked =
-  failed.some((url) => url.includes('pagead2.googlesyndication.com')) &&
-  failed.some((url) => url.includes('an.yandex.ru')) &&
-  failed.some((url) => url.includes('ads.youtube.com')) &&
-  failed.some((url) => url.includes('stats.wp.com')) &&
-  failed.some((url) => url.includes(`127.0.0.1:${secondPort}/analytics/collect`)) &&
-  failed.some((url) => url.endsWith('/js/widget/ads.js')) &&
+  expectedBlocked.every((part) => failed.some((url) => url.includes(part))) &&
   !failed.some((url) => url.includes('/decoy/beacon')) &&
   !failed.some((url) => url.includes('downloads.js'));
 const decoyAllowed =
   secondHits.some((url) => url.startsWith('/decoy/beacon')) &&
   serverHits.some((url) => url === '/downloads.js');
-const cookieRejected = await page.evaluate(() =>
-  document.getElementById('cookie-reject')?.dataset.clicked === 'true',
-);
+const cookieRejected = await page.evaluate(() => {
+  const bannerReject = document.getElementById('cookie-reject')?.dataset.clicked === 'true';
+  const bannerAccept = document.getElementById('cookie-accept')?.dataset.clicked === 'true';
+  const shadow = document.getElementById('usercentrics-root')?.shadowRoot;
+  const shadowReject = shadow?.querySelector('button')?.dataset.clicked === 'true';
+  return bannerReject && !bannerAccept && Boolean(shadowReject);
+});
 const hidden = await page.evaluate(() => {
   const selectors = [
     '.ad-banner',
@@ -115,6 +144,7 @@ const beforeFingerprint = await page.evaluate(() => {
   return [data[0], data[1], data[2], data[3]];
 });
 const fingerprintDisabled = beforeFingerprint.join(',') === '37,99,201,255';
+const gpcOff = await page.evaluate(() => navigator.globalPrivacyControl !== true);
 
 await serviceWorker.evaluate(async () => {
   const stored = await chrome.storage.local.get('settings');
@@ -159,6 +189,47 @@ const popup = await context.newPage();
 await popup.goto(`chrome-extension://${extensionId}/popup.html`, { waitUntil: 'domcontentloaded', timeout: 20000 });
 const popupOk = (await popup.title()) === 'DinoBlock';
 
+const optInResponse = await popup.evaluate(() =>
+  chrome.runtime.sendMessage({
+    type: 'dinoblock:updateSettings',
+    patch: { privacy: { liveChat: true, consentManagers: true } },
+  }),
+);
+const optInRulesets = optInResponse.ok
+  ? await serviceWorker.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets())
+  : [];
+const strictPage = await context.newPage();
+const strictFailed = [];
+strictPage.on('requestfailed', (request) => strictFailed.push(request.url()));
+await strictPage.goto(`http://localhost:${port}/?strict=1`, { waitUntil: 'networkidle', timeout: 20000 });
+await strictPage.waitForTimeout(600);
+const optInBlocked =
+  Boolean(optInResponse.ok) &&
+  optInRulesets.includes('livechat') &&
+  optInRulesets.includes('consent') &&
+  strictFailed.some((url) => url.includes('cdn.cookielaw.org')) &&
+  strictFailed.some((url) => url.includes('widget.intercom.io'));
+
+const gpcResponse = await popup.evaluate(() =>
+  chrome.runtime.sendMessage({ type: 'dinoblock:updateSettings', patch: { gpc: { enabled: true } } }),
+);
+const gpcRulePresent = gpcResponse.ok
+  ? await serviceWorker.evaluate(async () => {
+      const rules = await chrome.declarativeNetRequest.getDynamicRules();
+      return rules.some(
+        (rule) =>
+          rule.action.type === 'modifyHeaders' &&
+          (rule.action.requestHeaders ?? []).some(
+            (header) => header.header.toLowerCase() === 'sec-gpc' && header.value === '1',
+          ),
+      );
+    })
+  : false;
+const gpcPage = await context.newPage();
+await gpcPage.goto(`http://localhost:${port}/?gpc=1`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+await gpcPage.waitForTimeout(1200);
+const gpcOn = await gpcPage.evaluate(() => navigator.globalPrivacyControl === true);
+
 await context.close();
 second.close();
 server.close();
@@ -170,9 +241,25 @@ const result = {
   hidden,
   fingerprintDisabled,
   fingerprintEnabled,
+  gpcOff,
+  gpcOn,
+  gpcRulePresent,
+  optInBlocked,
   popupOk,
 };
-if (!blocked || !decoyAllowed || !cookieRejected || !hidden || !fingerprintDisabled || !fingerprintEnabled || !popupOk) {
+if (
+  !blocked ||
+  !decoyAllowed ||
+  !cookieRejected ||
+  !hidden ||
+  !fingerprintDisabled ||
+  !fingerprintEnabled ||
+  !gpcOff ||
+  !gpcOn ||
+  !gpcRulePresent ||
+  !optInBlocked ||
+  !popupOk
+) {
   console.error(JSON.stringify({ ...result, failed, secondHits }, null, 2));
   process.exit(1);
 }

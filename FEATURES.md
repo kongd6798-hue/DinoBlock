@@ -4,7 +4,8 @@ DinoBlock is an independent Manifest V3 extension in the DinoLinux project famil
 
 ## Ad blocking
 
-- Network blocking with declarativeNetRequest for curated ad, popup, privacy, and YouTube rulesets.
+- Network blocking with declarativeNetRequest for curated ad, popup, privacy, email, live chat, consent, and YouTube rulesets.
+- Popup ad domains are blocked for both main-frame popups and subresource requests such as scripts and beacons.
 - Cosmetic hiding for common ad containers, video pre-roll slots, sticky anchor banners, affiliate blocks, sponsored cards, and native ad widgets.
 - Automatic handling of repeated DOM changes and late-inserted ad elements.
 - Generic script-path rules for `ads.js` and `pagead.js` script requests. These use precise path regexes and do not match names such as `downloads.js`.
@@ -17,6 +18,10 @@ DinoBlock is an independent Manifest V3 extension in the DinoLinux project famil
 - Targeted third-party path rules for known analytics scripts and collection endpoints:
   - `/analytics/collect` for beacon and collection requests.
   - `/matomo.js` and `/matomo.php` for Matomo tracking scripts and endpoints.
+- Affiliate network tracking hosts, identity resolution, fingerprinting, A/B testing, error tracking, cryptominer, social tracker, video ad server, and OEM telemetry endpoints. Affiliate hosts are blocked for subresources only, so product-link navigation is preserved.
+- Optional email marketing tracker ruleset (on by default). It covers third-party pixels, click trackers, and messaging scripts in web pages. It does not read email inboxes.
+- Optional live chat widget ruleset (off by default) and consent manager script ruleset (off by default). Site privacy exceptions cover both.
+- Optional Global Privacy Control setting (off by default): sets `navigator.globalPrivacyControl` and adds a dynamic `Sec-GPC: 1` header rule. The header needs optional HTTPS host access.
 - Optional filter subscriptions for EasyList, EasyPrivacy, and EasyList Cookie. Subscriptions are disabled by default.
 
 ## YouTube protection
@@ -28,8 +33,9 @@ DinoBlock is an independent Manifest V3 extension in the DinoLinux project famil
 
 ## Cookies and distractions
 
-- Automatic rejection of optional cookies where a clear reject control exists.
+- Automatic rejection of optional cookies where a clear reject control exists. Covers more consent manager containers and buttons, open shadow roots, and multilingual reject labels.
 - Never clicks Accept on optional cookie banners.
+- Optional consent manager script blocking (off by default). It does not give consent and can hide a site's consent choices.
 - Hides newsletter popups, promotional overlays, exit-intent popups, social widgets, and custom notification prompts.
 - Security warnings, sign-in dialogs, and mandatory consent dialogs are not targeted.
 
@@ -42,7 +48,8 @@ DinoBlock is an independent Manifest V3 extension in the DinoLinux project famil
   - Adds small deterministic noise to canvas `getImageData` and audio `getChannelData` readbacks.
   - Produces the same readout for repeated calls with the same inputs in one page.
   - Can be disabled per website.
-  - Covers canvas `getImageData` and audio `getChannelData` only. It does not change canvas `toDataURL` or `toBlob`, WebGL, fonts, hardware, screen metrics, Privacy Sandbox APIs, or Global Privacy Control.
+  - Covers canvas `getImageData` and audio `getChannelData` only. It does not change canvas `toDataURL` or `toBlob`, WebGL, fonts, hardware, or screen metrics.
+- Optional Global Privacy Control: off by default, user-controlled, sets the JavaScript property and dynamic `Sec-GPC` header rule, and does not claim legal compliance. Dedicated Worker globals are not patched.
 
 ## Interface
 
@@ -54,6 +61,7 @@ DinoBlock is an independent Manifest V3 extension in the DinoLinux project famil
 ## Not provided
 
 - DinoBlock is not a system-wide firewall, DNS resolver, or router filter.
-- DinoBlock does not change Chrome Privacy Sandbox settings or Global Privacy Control.
+- DinoBlock does not change Chrome Privacy Sandbox settings. Chrome controls those APIs and settings.
 - DinoBlock cannot block device traffic from phones, TVs, or other devices.
-- DinoBlock does not claim legal opt-out compliance or fabricate Global Privacy Control or Do Not Track signals.
+- DinoBlock does not claim legal opt-out compliance. It never sends Global Privacy Control unless the user enables it, and it never fabricates Do Not Track.
+- DinoBlock does not block normal video delivery hosts such as `googlevideo.com` or JW Player library `jwpcdn.com`.

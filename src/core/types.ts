@@ -56,8 +56,14 @@ export interface Settings {
   };
   privacy: {
     enabled: boolean;
+    emailTracking: boolean;
+    liveChat: boolean;
+    consentManagers: boolean;
   };
   fingerprinting: {
+    enabled: boolean;
+  };
+  gpc: {
     enabled: boolean;
   };
   customRules: string;
@@ -112,8 +118,16 @@ export type DnrResourceType =
   | 'webbundle'
   | 'other';
 
+export interface DnrHeaderOperation {
+  header: string;
+  operation: 'append' | 'set' | 'remove';
+  value?: string;
+}
+
 export interface DnrRuleAction {
-  type: 'block' | 'allow' | 'allowAllRequests' | 'upgradeScheme';
+  type: 'block' | 'allow' | 'allowAllRequests' | 'upgradeScheme' | 'modifyHeaders';
+  requestHeaders?: DnrHeaderOperation[];
+  responseHeaders?: DnrHeaderOperation[];
 }
 
 export interface DnrRuleCondition {
@@ -149,6 +163,9 @@ export interface FilterData {
   ads: FilterEntry[];
   popups: FilterEntry[];
   privacy: FilterEntry[];
+  email: FilterEntry[];
+  livechat: FilterEntry[];
+  consent: FilterEntry[];
   youtube: FilterEntry[];
 }
 

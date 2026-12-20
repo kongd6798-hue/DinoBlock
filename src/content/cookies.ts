@@ -21,19 +21,48 @@ const REJECT_LABEL_RE = new RegExp(
       'continue\\s+without\\s+accepting',
       'no\\s+thanks',
       'alle\\s+ablehnen',
+      'alle\\s+cookies\\s+ablehnen',
       'ablehnen',
+      'nur\\s+(?:notwendige|essenzielle|erforderliche)(?:\\s+cookies)?',
       'tout\\s+refuser',
-      'refuser',
-      'rechazar(?:\\s+todo)?',
+      'refuser(?:\\s+tous\\s+les\\s+cookies)?',
+      'continuer\\s+sans\\s+accepter',
+      'uniquement\\s+les\\s+cookies\\s+(?:essentiels|nécessaires)',
+      'rechazar(?:\\s+todo|\\s+todas\\s+las\\s+cookies)?',
+      'solo\\s+(?:las\\s+)?(?:esenciales|necesarias)',
+      'continuar\\s+sin\\s+aceptar',
       'rejeitar\\s+tudo',
+      'rejeitar\\s+todos\\s+os\\s+cookies',
+      'apenas\\s+(?:essenciais|necessários)',
+      'continuar\\s+sem\\s+aceitar',
       'alles\\s+weigeren',
+      'alle\\s+cookies\\s+weigeren',
       'weigeren',
+      'alleen\\s+(?:noodzakelijke|noodzakelijk)(?:\\s+cookies)?',
       'odrzu[cć]\\s+wszystko',
-      'rifiuta(?:\\s+tutto)?',
+      'odrzu[cć]\\s+wszystkie',
+      'tylko\\s+niezbędne',
+      'rifiuta(?:\\s+tutto|\\s+tutti)?',
+      'rifiuta\\s+tutti\\s+i\\s+cookie',
       'nega(?:\\s+tutto)?',
       'solo\\s+(?:necessari|essenziali)',
-      'solo\\s+necessari',
       'continua\\s+senza\\s+accettare',
+      'avvisa\\s+alla',
+      'endast\\s+nödvändiga',
+      'afvis\\s+alle',
+      'kun\\s+nødvendige',
+      'avvis\\s+alle',
+      'hylkää\\s+kaikki',
+      'vain\\s+välttämättömät',
+      'odmítnout\\s+vše',
+      'pouze\\s+nezbytné',
+      'összes\\s+elutasítása',
+      'csak\\s+a\\s+szükséges',
+      'respinge\\s+tot',
+      'doar\\s+esențiale',
+      'tümünü\\s+reddet',
+      'yalnızca\\s+gerekli',
+      'i\\s+decline',
     ].join('|') +
     ')$',
   'i',
@@ -133,22 +162,29 @@ export class CookieManager {
   }
 
   private findRejectButton(container: Element): Element | null {
-    const specific = queryAllSafe(container, COOKIE_BUTTON_SELECTORS);
-    for (const button of specific) {
-      if (!this.handledButtons.has(button) && isVisible(button)) return button;
+    const scopes: ParentNode[] = [container];
+    const shadow = container.shadowRoot;
+    if (shadow) scopes.push(shadow);
+    for (const scope of scopes) {
+      const specific = queryAllSafe(scope, COOKIE_BUTTON_SELECTORS);
+      for (const button of specific) {
+        if (!this.handledButtons.has(button) && isVisible(button)) return button;
+      }
     }
 
-    const candidates = queryAllSafe(container, [
-      'button',
-      'a',
-      '[role="button"]',
-      'input[type="button"]',
-      'input[type="submit"]',
-    ]);
-    for (const candidate of candidates) {
-      if (this.handledButtons.has(candidate) || !isVisible(candidate)) continue;
-      if (candidate.hasAttribute('disabled')) continue;
-      if (labelFor(candidate).some(isRejectLabel)) return candidate;
+    for (const scope of scopes) {
+      const candidates = queryAllSafe(scope, [
+        'button',
+        'a',
+        '[role="button"]',
+        'input[type="button"]',
+        'input[type="submit"]',
+      ]);
+      for (const candidate of candidates) {
+        if (this.handledButtons.has(candidate) || !isVisible(candidate)) continue;
+        if (candidate.hasAttribute('disabled')) continue;
+        if (labelFor(candidate).some(isRejectLabel)) return candidate;
+      }
     }
     return null;
   }

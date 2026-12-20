@@ -3,7 +3,7 @@ import type { ObservedEvent } from '../core/stats';
 import type { Settings } from '../core/types';
 import { CookieManager } from './cookies';
 import { CosmeticEngine } from './cosmetic';
-import { applyFingerprintProtection } from './fingerprint';
+import { applyFingerprintProtection, applyGpcPreference } from './fingerprint';
 import { computeEffective, isYouTubeHost } from './state';
 import { YouTubeManager } from './youtube';
 
@@ -74,6 +74,7 @@ async function main(): Promise<void> {
     cosmetic.update(settings, state);
     cookies.update(state.cookieMode);
     applyFingerprintProtection(state.fingerprinting);
+    applyGpcPreference(state.gpc);
     if (isYouTube) youtube.update(state.youtube, state.youtubeSkip);
   };
 

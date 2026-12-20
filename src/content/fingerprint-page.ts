@@ -3,14 +3,20 @@
  *
  * Runs only when the user enables the experimental feature. It adds small,
  * deterministic noise to canvas and audio readbacks. It does not hide WebGL,
- * fonts, screen metrics, Privacy Sandbox APIs, or Global Privacy Control.
+ * fonts, screen metrics, or Privacy Sandbox APIs.
+ *
+ * It also installs navigator.globalPrivacyControl only when the user enables
+ * the separate Global Privacy Control setting.
  */
 
 const MARKER = 'dinoblockFingerprint';
 const EVENT = 'dinoblock:fingerprint';
+const GPC_MARKER = 'dinoblockGpc';
+const GPC_EVENT = 'dinoblock:gpc';
 
 let enabled = false;
 let patched = false;
+let gpcPatched = false;
 let seed = 0;
 
 function hash32(value: number): number {
@@ -107,13 +113,48 @@ function enable(): void {
   patchAudio();
 }
 
+function installGpc(): void {
+  if (gpcPatched) return;
+  gpcPatched = true;
+  const readValue = (): boolean | undefined => {
+    try {
+      return document.documentElement?.dataset[GPC_MARKER] === '1' ? true : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const globals = globalThis as unknown as Record<string, { prototype?: object } | undefined>;
+  const targets: object[] = [];
+  for (const name of ['Navigator', 'WorkerNavigator']) {
+    const ctor = globals[name];
+    if (ctor?.prototype) targets.push(ctor.prototype);
+  }
+  for (const target of targets) {
+    try {
+      Object.defineProperty(target as object, 'globalPrivacyControl', {
+        configurable: true,
+        enumerable: true,
+        get: readValue,
+      });
+    } catch {
+      // Ignore a browser that forbids redefining the property.
+    }
+  }
+}
+
 window.addEventListener(EVENT, (event) => {
   const detail = (event as CustomEvent<{ enabled?: unknown }>).detail;
   if (detail?.enabled === true) enable();
 });
 
+window.addEventListener(GPC_EVENT, (event) => {
+  const detail = (event as CustomEvent<{ enabled?: unknown }>).detail;
+  if (detail?.enabled === true) installGpc();
+});
+
 try {
   if (document.documentElement?.dataset[MARKER] === '1') enable();
+  if (document.documentElement?.dataset[GPC_MARKER] === '1') installGpc();
 } catch {
   // Ignore pages without a normal document element.
 }

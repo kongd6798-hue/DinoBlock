@@ -265,12 +265,19 @@ function renderPrivacy(): void {
   if (!state) return;
   setChecked('set-privacy-enabled', state.settings.privacy.enabled);
   setChecked('set-fingerprinting-enabled', state.settings.fingerprinting.enabled);
+  setChecked('set-privacy-email', state.settings.privacy.emailTracking);
+  setChecked('set-privacy-livechat', state.settings.privacy.liveChat);
+  setChecked('set-privacy-consent', state.settings.privacy.consentManagers);
+  setChecked('set-gpc-enabled', state.settings.gpc.enabled);
 }
 
 function rulesetLabel(id: StaticRulesetId): string {
   if (id === 'ads') return t('filtersRulesetAds');
   if (id === 'popups') return t('filtersRulesetPopups');
   if (id === 'privacy') return t('filtersRulesetPrivacy');
+  if (id === 'email') return t('filtersRulesetEmail');
+  if (id === 'livechat') return t('filtersRulesetLivechat');
+  if (id === 'consent') return t('filtersRulesetConsent');
   return t('filtersRulesetYoutube');
 }
 
@@ -434,6 +441,19 @@ function renderAbout(): void {
   if (!state) return;
   setText('sidebar-version', state.version);
   setText('about-version', state.version);
+}
+
+async function handleGpcToggle(checked: boolean): Promise<void> {
+  let granted = true;
+  if (checked) {
+    try {
+      granted = await chrome.permissions.request({ origins: ['https://*/*'] });
+    } catch {
+      granted = false;
+    }
+  }
+  const ok = await savePatch({ gpc: { enabled: checked } });
+  if (checked && ok && !granted) showToast(t('privacyGpcPermission'), 'error');
 }
 
 function renderAll(): void {
@@ -844,6 +864,16 @@ function bindStaticEvents(): void {
   bindCheckbox('set-fingerprinting-enabled', (checked) =>
     void savePatch({ fingerprinting: { enabled: checked } }),
   );
+  bindCheckbox('set-privacy-email', (checked) =>
+    void savePatch({ privacy: { emailTracking: checked } }),
+  );
+  bindCheckbox('set-privacy-livechat', (checked) =>
+    void savePatch({ privacy: { liveChat: checked } }),
+  );
+  bindCheckbox('set-privacy-consent', (checked) =>
+    void savePatch({ privacy: { consentManagers: checked } }),
+  );
+  bindCheckbox('set-gpc-enabled', (checked) => void handleGpcToggle(checked));
   byId<HTMLButtonElement>('open-privacy-policy')?.addEventListener('click', () => {
     void chrome.tabs.create({ url: chrome.runtime.getURL('privacy.html') });
   });

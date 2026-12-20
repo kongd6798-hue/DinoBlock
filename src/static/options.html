@@ -61,7 +61,7 @@
         </nav>
         <div class="sidebar-footer">
           <a href="https://github.com/kongd6798-hue/DinoLinux" target="_blank" rel="noopener noreferrer">DinoLinux on GitHub ↗</a>
-          <span>DinoBlock v<span id="sidebar-version">1.2.0</span></span>
+          <span>DinoBlock v<span id="sidebar-version">1.3.0</span></span>
         </div>
       </aside>
 
@@ -317,11 +317,39 @@
                 </div>
                 <label class="switch"><input id="set-fingerprinting-enabled" type="checkbox" data-i18n-aria-label="privacyFingerprinting" /><span class="switch-track"><span class="switch-thumb"></span></span></label>
               </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="privacyEmailTracking">Email marketing tracker filtering</div>
+                  <p class="setting-desc" data-i18n="privacyEmailTrackingDesc">Blocks third-party email marketing pixels, click trackers, and messaging scripts in web pages. It does not read email inboxes or protect other mail apps.</p>
+                </div>
+                <label class="switch"><input id="set-privacy-email" type="checkbox" data-i18n-aria-label="privacyEmailTracking" /><span class="switch-track"><span class="switch-thumb"></span></span></label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="privacyLiveChat">Live chat tracker filtering</div>
+                  <p class="setting-desc" data-i18n="privacyLiveChatDesc">Blocks third-party Intercom and Drift chat widgets. Off by default because it also removes real customer support chat. Reload pages after changing this setting.</p>
+                </div>
+                <label class="switch"><input id="set-privacy-livechat" type="checkbox" data-i18n-aria-label="privacyLiveChat" /><span class="switch-track"><span class="switch-thumb"></span></span></label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="privacyConsent">Block consent manager scripts</div>
+                  <p class="setting-desc" data-i18n="privacyConsentDesc">Blocks common consent-management scripts. Off by default. This can hide a consent banner and prevent a site from showing its own choices. It does not give consent. Reload pages after changing this setting.</p>
+                </div>
+                <label class="switch"><input id="set-privacy-consent" type="checkbox" data-i18n-aria-label="privacyConsent" /><span class="switch-track"><span class="switch-thumb"></span></span></label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="privacyGpc">Send Global Privacy Control signal</div>
+                  <p class="setting-desc" data-i18n="privacyGpcDesc">Off by default. Sends the Sec-GPC HTTP header and sets navigator.globalPrivacyControl to true. Chrome asks for permission to change request headers. This is a user preference, not automatic legal compliance.</p>
+                </div>
+                <label class="switch"><input id="set-gpc-enabled" type="checkbox" data-i18n-aria-label="privacyGpc" /><span class="switch-track"><span class="switch-thumb"></span></span></label>
+              </div>
             </div>
             <div class="notice notice-warning section-note">
               <strong data-i18n="privacyBrowserTitle">Browser-level privacy settings</strong>
-              <p data-i18n="privacyBrowserText">DinoBlock cannot change Chrome's Privacy Sandbox or Global Privacy Control settings. Turn off ad topics and site-suggested ads in Chrome settings. Use a browser that supports Global Privacy Control to send opt-out signals.</p>
-              <p data-i18n="privacyFingerprintingNote">Experimental fingerprinting protection covers canvas and audio readbacks only. It does not hide WebGL, fonts, screen metrics, Privacy Sandbox APIs, or Global Privacy Control.</p>
+              <p data-i18n="privacyBrowserText">DinoBlock cannot change Chrome's Privacy Sandbox settings. Chrome 153 deprecated the Topics, Protected Audience, Attribution Reporting, and related ad APIs, and newer Chrome removes them. In older Chrome, open chrome://settings/adPrivacy and turn off Ad topics, Site-suggested ads, and Ad measurement.</p>
+              <p data-i18n="privacyFingerprintingNote">Experimental fingerprinting protection covers canvas and audio readbacks only. It does not hide WebGL, fonts, screen metrics, or Privacy Sandbox APIs.</p>
             </div>
             <div class="notice notice-info section-note">
               <strong data-i18n="privacyLocalTitle">Local by design</strong>

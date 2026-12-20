@@ -4,7 +4,8 @@ import type { FilterData, FilterEntry, SiteOverride } from '../core/types';
 
 export const FILTER_DATA = raw as unknown as FilterData;
 
-type Category = 'ads' | 'popups' | 'privacy' | 'youtube';
+export type FilterCategory = 'ads' | 'popups' | 'privacy' | 'email' | 'livechat' | 'consent' | 'youtube';
+type Category = FilterCategory;
 
 export function entriesFor(category: Category): FilterEntry[] {
   return FILTER_DATA[category];
@@ -23,12 +24,12 @@ export function filterConditionFor(entry: FilterEntry): { urlFilter?: string; re
 }
 
 /** Return the network categories disabled for a site override. */
-export function disabledNetworkCategories(override: SiteOverride): Array<'ads' | 'popups' | 'privacy' | 'youtube'> {
-  const disabled: Array<'ads' | 'popups' | 'privacy' | 'youtube'> = [];
+export function disabledNetworkCategories(override: SiteOverride): FilterCategory[] {
+  const disabled: FilterCategory[] = [];
   if (override.ads === false) {
     disabled.push('ads', 'popups');
   }
-  if (override.privacy === false) disabled.push('privacy');
+  if (override.privacy === false) disabled.push('privacy', 'email', 'livechat', 'consent');
   if (override.youtube === false) disabled.push('youtube');
   return disabled;
 }

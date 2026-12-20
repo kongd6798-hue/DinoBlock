@@ -39,7 +39,7 @@ function buildRuleset(entries, category) {
       resourceTypes: entry.resourceTypes?.length
         ? [...entry.resourceTypes]
         : isPopup
-          ? ['main_frame']
+          ? ['main_frame', ...SUBRESOURCE_TYPES]
           : [...SUBRESOURCE_TYPES],
     };
     if (entry.domainType) condition.domainType = entry.domainType;
@@ -105,6 +105,9 @@ async function main() {
     ads: buildRuleset(data.ads, 'ads'),
     popups: buildRuleset(data.popups, 'popups'),
     privacy: buildRuleset(data.privacy, 'privacy'),
+    email: buildRuleset(data.email, 'email'),
+    livechat: buildRuleset(data.livechat, 'livechat'),
+    consent: buildRuleset(data.consent, 'consent'),
     youtube: buildRuleset(data.youtube, 'youtube'),
   };
   for (const [name, rules] of Object.entries(rulesets)) {
@@ -147,6 +150,9 @@ async function main() {
     'rules/ads.json',
     'rules/popups.json',
     'rules/privacy.json',
+    'rules/email.json',
+    'rules/livechat.json',
+    'rules/consent.json',
     'rules/youtube.json',
     'icons/icon-16.png',
     'icons/icon-32.png',
