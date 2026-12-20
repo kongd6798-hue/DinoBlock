@@ -246,6 +246,34 @@ test('privacy site exceptions cover email, live chat, and consent rulesets', () 
   }
 });
 
+test('EFF simulator, error-monitoring, and ad-creative rules are present and narrow', () => {
+  const privacyDomains = FILTER_DATA.privacy.map((entry) => entry.domain);
+  for (const domain of ['trackersimulator.org', 'eviltracker.net', 'do-not-tracker.org', 'js.sentry-cdn.com', 'd2wy8f7a9ursnm.cloudfront.net']) {
+    assert.ok(privacyDomains.includes(domain), `${domain} should be in privacy rules`);
+  }
+  const sets = generateStaticRuleSets();
+  for (const domain of ['trackersimulator.org', 'eviltracker.net', 'do-not-tracker.org']) {
+    const rule = sets.privacy.find((item) => item.condition.urlFilter === `||${domain}^`);
+    assert.ok(rule, `${domain} should have a rule`);
+    assert.ok(rule.condition.resourceTypes?.includes('sub_frame'), 'tracker simulator iframes should be blocked');
+  }
+  const banner = sets.ads.find((item) => item.condition.urlFilter === '/banners/pr_advertising_ads_banner.');
+  assert.ok(banner, 'the benchmark ad creative path should have a narrow rule');
+  assert.deepEqual(banner.condition.resourceTypes, ['image', 'object', 'other']);
+  assert.equal(banner.condition.resourceTypes?.includes('script'), false);
+  assert.equal(banner.condition.resourceTypes?.includes('main_frame'), false);
+});
+
+test('affiliate hosts stay subresource-only so product links keep working', () => {
+  const sets = generateStaticRuleSets();
+  for (const domain of ['anrdoezrs.net', 'awin1.com', 'skimresources.com', 'viglink.com', 'shareasale.com', 'linksynergy.com']) {
+    const rule = sets.privacy.find((item) => item.condition.urlFilter === `||${domain}^`);
+    assert.ok(rule, `${domain} should have a rule`);
+    assert.equal(rule.condition.resourceTypes?.includes('main_frame'), false, `${domain} must not block product navigation`);
+    assert.ok(rule.condition.resourceTypes?.includes('image'));
+  }
+});
+
 test('site ad exceptions also cover regex script rules', () => {
   const settings = createDefaultSettings();
   settings.siteOverrides['example.test'] = { ads: false };

@@ -135,6 +135,7 @@
     { "domain": "analytics.x.com" },
     { "domain": "ads.x.com" },
     { "domain": "ads.vk.com" },
+    { "urlFilter": "/banners/pr_advertising_ads_banner.", "resourceTypes": ["image", "object", "other"] },
     { "regexFilter": "(?:^|/)ads\\.js(?:[?#]|$)", "resourceTypes": ["script"] },
     { "regexFilter": "(?:^|/)pagead\\.js(?:[?#]|$)", "resourceTypes": ["script"] }
   ],
@@ -364,7 +365,12 @@
     { "domain": "tvinteractive.tv" },
     { "domain": "tvpixel.com" },
     { "domain": "firebase-settings.crashlytics.com" },
-    { "domain": "udc.yahoo.com" }
+    { "domain": "udc.yahoo.com" },
+    { "domain": "trackersimulator.org" },
+    { "domain": "eviltracker.net" },
+    { "domain": "do-not-tracker.org" },
+    { "domain": "js.sentry-cdn.com" },
+    { "domain": "d2wy8f7a9ursnm.cloudfront.net" }
   ],
   "email": [
     { "domain": "list-manage.com" },

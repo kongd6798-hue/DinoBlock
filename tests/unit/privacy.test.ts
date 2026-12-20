@@ -54,6 +54,26 @@ test('GPC is off on a paused site and with the master switch off', () => {
   assert.equal(computeEffective(masterOff, 'example.com').gpc, false);
 });
 
+test('new protection controls have safe defaults and normalize site exceptions', () => {
+  const defaults = createDefaultSettings();
+  assert.equal(defaults.scriptlets.enabled, true);
+  assert.equal(defaults.queryCleaning.enabled, false);
+  assert.deepEqual(defaults.updates, { channel: 'stable', autoCheck: true });
+
+  const patched = mergeSettingsPatch(defaults, {
+    scriptlets: { enabled: false },
+    queryCleaning: { enabled: true },
+    updates: { channel: 'development', autoCheck: false },
+    siteOverrides: { 'example.com': { scriptlets: false, queryCleaning: false } },
+  });
+  assert.equal(patched.scriptlets.enabled, false);
+  assert.equal(patched.queryCleaning.enabled, true);
+  assert.equal(patched.updates.channel, 'development');
+  assert.equal(patched.updates.autoCheck, false);
+  assert.deepEqual(patched.siteOverrides['example.com'], { scriptlets: false, queryCleaning: false });
+  assert.deepEqual(sanitizeSiteOverride({ scriptlets: false, queryCleaning: false }), { scriptlets: false, queryCleaning: false });
+});
+
 test('master switch disables optional fingerprinting protection', () => {
   const settings = normalizeSettings({
     ...createDefaultSettings(),

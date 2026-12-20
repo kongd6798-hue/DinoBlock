@@ -56,6 +56,8 @@ const SITE_FIELDS: Array<{ field: keyof SiteOverride; labelKey: string }> = [
   { field: 'distractions', labelKey: 'adsSiteDistractions' },
   { field: 'privacy', labelKey: 'adsSitePrivacy' },
   { field: 'fingerprinting', labelKey: 'adsSiteFingerprinting' },
+  { field: 'scriptlets', labelKey: 'adsSiteScriptlets' },
+  { field: 'queryCleaning', labelKey: 'adsSiteQueryCleaning' },
 ];
 
 let state: PopupState | null = null;
@@ -143,6 +145,33 @@ function renderGeneral(): void {
   setValue('set-language', s.language);
   setChecked('set-startup', s.startupEnabled);
   setChecked('set-auto-update', s.autoUpdateFilters);
+  setChecked('set-update-auto', s.updates.autoCheck);
+  setValue('set-update-channel', s.updates.channel);
+  renderUpdateStatus();
+}
+
+function updateStatusText(): string {
+  if (!state) return '';
+  const update = state.update;
+  if (update.status === 'checking') return t('updatesStatusChecking');
+  if (update.status === 'available') {
+    return t('updatesStatusAvailable', [update.latest?.version ?? '', state.version]);
+  }
+  if (update.status === 'up_to_date') return t('updatesStatusUpToDate', [state.version]);
+  if (update.status === 'error') return t('updatesStatusError', [update.error ?? t('unknown')]);
+  if (update.status === 'rate_limited') return t('updatesStatusRateLimited');
+  if (update.status === 'offline') return t('updatesStatusOffline');
+  return t('updatesStatusIdle');
+}
+
+function renderUpdateStatus(): void {
+  if (!state) return;
+  setText('update-check-status', updateStatusText());
+  const update = state.update;
+  setText(
+    'update-check-detail',
+    update.checkedAt ? t('updatesLastChecked', [formatDateTime(update.checkedAt)]) : '',
+  );
 }
 
 function renderCustomReport(): void {
@@ -218,6 +247,7 @@ function renderAds(): void {
   setChecked('set-ads-display', s.ads.categories.display);
   setChecked('set-ads-popups', s.ads.categories.popups);
   setChecked('set-ads-sponsored', s.ads.categories.sponsored);
+  setChecked('set-scriptlets-enabled', s.scriptlets.enabled);
   const textarea = byId<HTMLTextAreaElement>('custom-rules');
   if (textarea && !customRulesDirty) textarea.value = s.customRules;
   renderCustomReport();
@@ -268,6 +298,7 @@ function renderPrivacy(): void {
   setChecked('set-privacy-email', state.settings.privacy.emailTracking);
   setChecked('set-privacy-livechat', state.settings.privacy.liveChat);
   setChecked('set-privacy-consent', state.settings.privacy.consentManagers);
+  setChecked('set-query-cleaning', state.settings.queryCleaning.enabled);
   setChecked('set-gpc-enabled', state.settings.gpc.enabled);
 }
 
@@ -454,6 +485,51 @@ async function handleGpcToggle(checked: boolean): Promise<void> {
   }
   const ok = await savePatch({ gpc: { enabled: checked } });
   if (checked && ok && !granted) showToast(t('privacyGpcPermission'), 'error');
+}
+
+async function handleQueryCleaningToggle(checked: boolean): Promise<void> {
+  if (checked) {
+    let granted = false;
+    try {
+      granted = await chrome.permissions.request({ origins: ['http://*/*', 'https://*/*'] });
+    } catch {
+      granted = false;
+    }
+    if (!granted) {
+      showToast(t('privacyQueryCleaningPermission'), 'error');
+      renderPrivacy();
+      return;
+    }
+  }
+  await savePatch({ queryCleaning: { enabled: checked } });
+}
+
+async function checkUpdatesNow(): Promise<void> {
+  const button = byId<HTMLButtonElement>('check-updates');
+  if (button) {
+    button.disabled = true;
+    button.textContent = t('updatesChecking');
+  }
+  try {
+    const response = await send<StateResponse>({ type: 'dinoblock:checkUpdates', force: true });
+    if (response.ok && response.state) state = response.state;
+    renderGeneral();
+    const update = state?.update;
+    if (update?.status === 'available' && update.latest) {
+      showToast(t('updatesFound', [update.latest.version]));
+    } else if (update?.status === 'up_to_date') {
+      showToast(t('updatesNotFound'));
+    } else if (update) {
+      showToast(t('updatesCheckFailed', [update.error ?? update.status]), 'error');
+    }
+  } catch (error) {
+    showToast(t('updatesCheckFailed', [error instanceof Error ? error.message : String(error)]), 'error');
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = t('updatesCheckButton');
+    }
+  }
 }
 
 function renderAll(): void {
@@ -795,6 +871,24 @@ function bindStaticEvents(): void {
   bindCheckbox('set-enabled', (checked) => void savePatch({ enabled: checked }));
   bindCheckbox('set-startup', (checked) => void savePatch({ startupEnabled: checked }));
   bindCheckbox('set-auto-update', (checked) => void savePatch({ autoUpdateFilters: checked }));
+  bindCheckbox('set-update-auto', (checked) => void savePatch({ updates: { autoCheck: checked } }));
+  byId<HTMLButtonElement>('check-updates')?.addEventListener('click', () => void checkUpdatesNow());
+  byId<HTMLSelectElement>('set-update-channel')?.addEventListener('change', (event) => {
+    const channel = (event.target as HTMLSelectElement).value === 'development' ? 'development' : 'stable';
+    void savePatch({ updates: { channel } }).then(async (ok) => {
+      if (!ok) {
+        renderGeneral();
+        return;
+      }
+      try {
+        const response = await send<StateResponse>({ type: 'dinoblock:checkUpdates', force: true });
+        if (response.ok && response.state) state = response.state;
+        renderGeneral();
+      } catch {
+        // Keep the previous status when a check cannot run.
+      }
+    });
+  });
   byId<HTMLSelectElement>('set-theme')?.addEventListener('change', (event) => {
     const value = (event.target as HTMLSelectElement).value as Theme;
     void savePatch({ theme: value }).then((ok) => {
@@ -818,6 +912,9 @@ function bindStaticEvents(): void {
   bindCheckbox('set-ads-display', (checked) => void savePatch({ ads: { categories: { display: checked } } }));
   bindCheckbox('set-ads-popups', (checked) => void savePatch({ ads: { categories: { popups: checked } } }));
   bindCheckbox('set-ads-sponsored', (checked) => void savePatch({ ads: { categories: { sponsored: checked } } }));
+  bindCheckbox('set-scriptlets-enabled', (checked) =>
+    void savePatch({ scriptlets: { enabled: checked } }),
+  );
   byId<HTMLTextAreaElement>('custom-rules')?.addEventListener('input', () => {
     customRulesDirty = true;
   });
@@ -873,6 +970,7 @@ function bindStaticEvents(): void {
   bindCheckbox('set-privacy-consent', (checked) =>
     void savePatch({ privacy: { consentManagers: checked } }),
   );
+  bindCheckbox('set-query-cleaning', (checked) => void handleQueryCleaningToggle(checked));
   bindCheckbox('set-gpc-enabled', (checked) => void handleGpcToggle(checked));
   byId<HTMLButtonElement>('open-privacy-policy')?.addEventListener('click', () => {
     void chrome.tabs.create({ url: chrome.runtime.getURL('privacy.html') });

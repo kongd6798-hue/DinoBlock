@@ -42,6 +42,10 @@ const server = http.createServer((req, res) => {
     <img src="https://dai.google.com/?x=1">
     <img src="https://cdn.cookielaw.org/?x=1">
     <img src="https://widget.intercom.io/?x=1">
+    <img src="https://js.sentry-cdn.com/98eefed2636036c3bdb8377b11ff28fe.min.js">
+    <img src="https://d2wy8f7a9ursnm.cloudfront.net/v4/bugsnag.min.js">
+    <img src="https://trackersimulator.org/kcarting-tally?ad_url=1">
+    <img src="/banners/pr_advertising_ads_banner.gif">
     <img src="http://127.0.0.1:${secondPort}/analytics/collect?x=1">
     <img src="http://127.0.0.1:${secondPort}/decoy/beacon?x=1">
     <script src="/js/widget/ads.js"></script>
@@ -79,7 +83,11 @@ const port = server.address().port;
 const context = await chromium.launchPersistentContext('', {
   channel: 'chromium',
   headless: true,
-  args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
+  args: [
+    `--disable-extensions-except=${extensionPath}`,
+    `--load-extension=${extensionPath}`,
+    '--host-resolver-rules=MAP popads.net 127.0.0.1',
+  ],
 });
 
 let serviceWorker = context.serviceWorkers()[0];
@@ -102,6 +110,10 @@ const expectedBlocked = [
   'telemetry.microsoft.com',
   'track.hubspot.com',
   'dai.google.com',
+  'js.sentry-cdn.com',
+  'd2wy8f7a9ursnm.cloudfront.net',
+  'trackersimulator.org',
+  '/banners/pr_advertising_ads_banner.gif',
   `127.0.0.1:${secondPort}/analytics/collect`,
   '/js/widget/ads.js',
 ];
@@ -185,6 +197,20 @@ const fingerprintEnabled = await fpPage.evaluate(() => {
   return canvasChanged && audioChanged && canvasConsistent && audioConsistent;
 });
 
+const popupBlockPage = await context.newPage();
+let popupBlocked = false;
+popupBlockPage.on('requestfailed', (request) => {
+  if (request.url().includes('popads.net') && request.failure()?.errorText === 'net::ERR_BLOCKED_BY_CLIENT') {
+    popupBlocked = true;
+  }
+});
+const popupNavigationError = await popupBlockPage
+  .goto('https://popads.net/', { waitUntil: 'domcontentloaded', timeout: 10000 })
+  .then(() => '')
+  .catch((error) => error instanceof Error ? error.message : String(error));
+if (popupNavigationError.includes('ERR_BLOCKED_BY_CLIENT')) popupBlocked = true;
+await popupBlockPage.close().catch(() => undefined);
+
 const popup = await context.newPage();
 await popup.goto(`chrome-extension://${extensionId}/popup.html`, { waitUntil: 'domcontentloaded', timeout: 20000 });
 const popupOk = (await popup.title()) === 'DinoBlock';
@@ -246,6 +272,7 @@ const result = {
   gpcRulePresent,
   optInBlocked,
   popupOk,
+  popupBlocked,
 };
 if (
   !blocked ||
@@ -258,7 +285,8 @@ if (
   !gpcOn ||
   !gpcRulePresent ||
   !optInBlocked ||
-  !popupOk
+  !popupOk ||
+  !popupBlocked
 ) {
   console.error(JSON.stringify({ ...result, failed, secondHits }, null, 2));
   process.exit(1);

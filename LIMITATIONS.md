@@ -7,7 +7,7 @@
 - Optional consent manager script blocking is off by default. When enabled, it can hide a consent banner and prevent a site from showing its own choices. It does not give consent.
 - Optional live chat blocking is off by default because it removes real customer support chat widgets.
 - Email marketing filtering only covers browser requests to listed third-party hosts. DinoBlock cannot read email content or protect inside unrelated mail applications. Blocking `list-manage.com` can break embedded Mailchimp signup forms on some sites.
-- Affiliate network hosts are blocked for subresources and scripts, not main-frame navigation. This stops pixels, scripts, and beacons while preserving product-link redirects. DinoBlock does not rewrite URLs to remove affiliate query parameters.
+- Affiliate network hosts are blocked for subresources and scripts, not main-frame navigation. This stops pixels, scripts, and beacons while preserving product-link redirects. Query cleaning does not remove affiliate query parameters.
 - Device telemetry endpoints belong to phones, TVs, and other devices. DinoBlock is a browser extension and cannot block traffic from those devices. It can only block browser requests to listed endpoints. In a browser benchmark it can still score coverage for those hostnames, but it does not protect the device itself.
 - DNS benchmark results can come from a DNS filter, the browser, or an extension. DinoBlock does not change DNS settings. Compare tests with DinoBlock disabled to identify the active blocking layer.
 - Third-party analytics paths are blocked only for third-party requests. First-party application requests are not blocked globally because they can be required for site functionality.
@@ -21,6 +21,13 @@
 - Global Privacy Control is not applied inside dedicated Worker globals. A site can still inspect requests from Worker contexts.
 - DinoBlock does not claim legal compliance from sending a signal. Do Not Track is deprecated and ignored by most sites.
 - Privacy Sandbox APIs are controlled by Chrome. An extension cannot reliably remove them through supported extension APIs without overriding browser objects. Chrome 153 deprecated Topics, Protected Audience, Attribution Reporting, and related ad APIs, and newer Chrome removes them. In older Chrome, users can turn off Ad topics, Site-suggested ads, and Ad measurement in Chrome Ad privacy settings.
+- Tracking query-parameter cleaning is off by default and removes only the reviewed 31-parameter allowlist. It is not a general URL sanitizer, does not remove arbitrary identifiers, and needs optional HTTP and HTTPS host access for declarativeNetRequest redirects. Signed URL parameters, search queries, login and OAuth parameters, checkout parameters, and affiliate parameters are not in the allowlist.
+- Popup scriptlet protection covers only `exe.io`, `shrinkme.io`, `shrinkearn.com`, `shorturl.at`, and `clk.sh` over HTTPS. It wraps only `window.open`, never patches timers, and is not a general popup blocker, redirect blocker, or malware sandbox. A site or script can still use other navigation mechanisms.
+- The EFF Cover Your Tracks result shows tracking ads and invisible trackers blocked by default. It does not show that the browser fingerprint is unique-proof. In testing, optional fingerprinting protection plus Global Privacy Control produced a more unique fingerprint (18.26 bits, unique) than baseline (16.67 bits, nearly unique). That optional feature is not claimed to reduce uniqueness.
+- AdBlock Tester Flash file loading still fails in testing. Flash is obsolete and this gap is not pursued. The measured 87/100 result is a point-in-time local measurement.
+- The Update Manager needs network access to `api.github.com`. Offline use, rate limits, or malformed GitHub metadata keep the last verified update state and show an error rather than inventing an update. GitHub API rate limits apply to unauthenticated requests.
+- Unpacked extensions cannot update themselves through Chrome. For unpacked installs, Update opens the official GitHub release asset and explains the manual update. DinoBlock does not silently replace extension files and does not claim an update completed unless Chrome reports it.
+- A development-channel check can offer a pre-release. Pre-releases may contain incomplete or experimental changes; stable is the default channel.
 - DinoBlock cannot change browser-wide privacy settings without user action.
 
 ## Benchmark notes
@@ -29,7 +36,9 @@ AdBlockBench uses weighted checks and a separate server-verification layer. The 
 
 Super Adblock Test reports module and category totals from one shared set of host probes. The module counts are not independent: the Tracker Blocking module combines Analytics, Tracking & Fingerprinting, Social Trackers, and Email Tracking & Live Chat. The same host can appear in more than one label group, and the page deduplicates unique hosts before probing. An unblocked host is a reachable request, not proof of malicious activity.
 
-Measured in Chromium 161 (`HeadlessChrome/161.0.0.0`) with DinoBlock 1.3.0:
+EFF Cover Your Tracks with DinoBlock 1.4.0 in Chromium 161 (`HeadlessChrome/161.0.0.0`): default DinoBlock blocked tracking ads and invisible trackers (Yes/Yes), tested fingerprint nearly unique at 16.26 bits; baseline without extension did not block either (No/No), tested fingerprint nearly unique at 16.67 bits; optional fingerprinting plus GPC (before EFF simulator host rules) reported No/No and unique at 18.26 bits. AdBlock Tester with DinoBlock 1.4.0 measured 87/100; Flash loading failed.
+
+The following results were measured in Chromium 161 (`HeadlessChrome/161.0.0.0`) with DinoBlock 1.3.0 and were not re-measured in 1.4.0:
 
 - Super Adblock Test default: 95% weighted score, 465 of 482 blocked. Ad Network Blocking 158/160 (99%), Tracker Blocking 160/162 (99%), Video Ad Blocking 16/17 (94%), Affiliate / Redirect Blocking 23/23 (100%), Telemetry / OEM Blocking 69/69 (100%), Consent / Experiment Blocking 10/22 (45%), Advanced Risky Host Checks 14/14 (100%).
 - Super Adblock Test with optional consent manager and live chat blocking enabled: 99% weighted score, 479 of 482 blocked. Consent Management 15/15, Email Tracking & Live Chat 14/14, Tracker Blocking 162/162.

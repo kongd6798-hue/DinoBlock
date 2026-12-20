@@ -26,12 +26,17 @@ Unit tests cover:
 - GPC dynamic header rule creation and rule validation.
 - Multilingual cookie reject labels and consent manager container/button selectors.
 - Content-script event clamping.
+- Update Manager logic: semantic version ordering and pre-release handling, stable and development channel selection, rejection of drafts/malformed releases/unsafe URLs, ETag caching, invalid JSON, offline and rate-limit handling, state normalization and retry limits, and managed vs unpacked update actions.
+- Query cleaning: allowlist review (no login, checkout, or navigation keys), off-by-default behavior, 62 redirect rules, site exceptions, paused sites, and master switch.
+- Popup guard: ad-host and unactivated cross-site blocking, preservation of normal popups, login/OAuth/payment allowlists, same-site links, and restoration of the original `window.open`.
+- Scriptlet registration matches: exact HTTPS apex and `www` hosts, global opt-out, and per-site opt-out.
 
 ## End-to-end tests
 
 `tests/e2e/run.mjs` uses Playwright Chromium with an unpacked build from `dist/`. It checks:
 
-- Network blocking for ad and tracker requests, including `ads.youtube.com`, `stats.wp.com`, affiliate, fingerprinting, OEM telemetry, email tracking, and video ad hosts, plus the generic `/js/widget/ads.js` path.
+- Network blocking for ad and tracker requests, including `ads.youtube.com`, `stats.wp.com`, affiliate, fingerprinting, OEM telemetry, email tracking, and video ad hosts, plus the generic `/js/widget/ads.js` path, EFF simulator hosts (`trackersimulator.org`), `js.sentry-cdn.com`, `d2wy8f7a9ursnm.cloudfront.net`, and `/banners/pr_advertising_ads_banner.gif`.
+- Main-frame blocking of an ad popup domain (`popads.net`, mapped to the local test server with `--host-resolver-rules`).
 - Third-party `/analytics/collect` path blocking and decoy path allowance.
 - Decoy script `/downloads.js` is not blocked by the `ads.js` regex rule.
 - Cosmetic hiding of initial and dynamically inserted ad containers.
@@ -45,13 +50,36 @@ Unit tests cover:
 
 The test uses a temporary browser profile. It does not change the normal browser profile.
 
+`tests/e2e/matrix.mjs` creates a temporary copy of `dist/` with version `0.0.1` and `<all_urls>` host permission so redirects and opt-in permissions can be measured. It checks:
+
+- Scriptlet registration: packaged `scriptlets-page.js` in `MAIN` world at `document_start`, ten exact HTTPS matches, global opt-out, and per-site opt-out.
+- Scriptlet runtime in Chromium: the packaged script blocks ad-host popunders, allows allowlisted OAuth/payment hosts, `about:blank`, and user-clicked external popups, and blocks ad-host clicks. Unactivated cross-site blocking is covered by unit tests because headless Chromium reports transient user activation as active.
+- Query cleaning: 62 dynamic redirect rules, tracking parameters on direct navigation and on a 302 redirect are removed, unrelated parameters and fragments stay, normal links, search queries, login redirects, affiliate product links, and signed URLs stay unchanged, and a `127.0.0.1` site exception preserves original URLs.
+- Live Update Manager against the GitHub Releases API: startup check, stable channel ignoring pre-releases, badge clearing with no update, development channel finding the `v1.3.0` pre-release, red `!` badge and version title, official asset and SHA-256 metadata, English and Italian popup notices with dynamic version, release notes display, unpacked Update action returning the official asset URL and manual-update message, UI action message, Later hiding the notice while keeping the badge, switching back to stable clearing the badge, and installed-version verification.
+- Options page renders the new scriptlet, query-cleaning, and update controls without page errors.
+
+If GitHub is unreachable, the live update section is skipped and the script prints a skip message; unit tests still cover update offline and rate-limit logic.
+
 ## GPC HTTP header check
 
 The end-to-end test checks JavaScript behavior and header-rule creation. A separate temporary test build was used to check the HTTP header: a copy of `dist/` added host permission for a local `http://127.0.0.1` test server. With GPC off, the server received no `Sec-GPC` header. With GPC on, the server received `Sec-GPC: 1` and the page received `navigator.globalPrivacyControl === true`. In the shipped extension, the header needs the optional HTTPS host permission that Chrome prompts for when the user enables GPC. Without that permission, only the JavaScript signal applies.
 
 ## Real-browser benchmark reproduction
 
-DinoBlock 1.3.0 was measured in Playwright Chromium 161 (`HeadlessChrome/161.0.0.0`) against:
+DinoBlock 1.4.0 was measured in Playwright Chromium 161 (`HeadlessChrome/161.0.0.0`) against EFF Cover Your Tracks and AdBlock Tester. Earlier benchmark results were measured with DinoBlock 1.3.0 and were not re-measured in 1.4.0.
+
+EFF Cover Your Tracks with DinoBlock 1.4.0:
+
+- Default configuration: Blocking tracking ads? Yes. Blocking invisible trackers? Yes. Tested fingerprint: nearly unique, 16.26 bits.
+- Baseline without extension: tracking ads No, invisible trackers No, tested fingerprint nearly unique, 16.67 bits.
+- Optional fingerprinting protection plus GPC (before EFF simulator host rules): tracking ads No, invisible trackers No, unique fingerprint, 18.26 bits.
+
+AdBlock Tester with DinoBlock 1.4.0:
+
+- Measured score: 87/100, up from the reported 70/100 baseline.
+- GIF/static, Bugsnag, and Sentry checks passed. Flash file loading failed.
+
+The v1.3.0 benchmark sites were:
 
 - https://superadblocktest.com/
 - https://adblockbench.com/

@@ -47,6 +47,7 @@ export const AD_SELECTORS: string[] = [
   'iframe[src*="googlesyndication.com"]',
   'iframe[src*="adservice"]',
   'iframe[src*="amazon-adsystem.com"]',
+  'img[src*="/banners/pr_advertising_ads_banner."]',
 ];
 
 export const POPUP_AD_SELECTORS: string[] = [

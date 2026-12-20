@@ -10,6 +10,7 @@ import type {
   Subscription,
   SubscriptionCategory,
   Theme,
+  UpdateChannel,
 } from './types';
 
 const THEMES: Theme[] = ['system', 'dark', 'light'];
@@ -18,6 +19,7 @@ const COOKIE_MODES: CookieMode[] = ['auto', 'manual', 'disabled'];
 const AD_CATEGORIES: AdCategory[] = ['display', 'popups', 'sponsored'];
 const DISTRACTION_CATEGORIES: DistractionCategory[] = ['newsletter', 'popups', 'social', 'promos', 'notifications'];
 const SUBSCRIPTION_CATEGORIES: SubscriptionCategory[] = ['ads', 'privacy', 'distractions'];
+const UPDATE_CHANNELS: UpdateChannel[] = ['stable', 'development'];
 
 export const MAX_CUSTOM_RULES_LENGTH = 100_000;
 export const MAX_SITE_OVERRIDES = 100;
@@ -38,7 +40,17 @@ function pick<T extends string>(value: unknown, allowed: readonly T[], fallback:
 export function sanitizeSiteOverride(value: unknown): SiteOverride | null {
   if (!isRecord(value)) return null;
   const out: SiteOverride = {};
-  for (const key of ['enabled', 'ads', 'youtube', 'cookies', 'distractions', 'privacy', 'fingerprinting'] as const) {
+  for (const key of [
+    'enabled',
+    'ads',
+    'youtube',
+    'cookies',
+    'distractions',
+    'privacy',
+    'fingerprinting',
+    'scriptlets',
+    'queryCleaning',
+  ] as const) {
     if (typeof value[key] === 'boolean') out[key] = value[key];
   }
   return Object.keys(out).length > 0 ? out : null;
@@ -76,6 +88,9 @@ export function normalizeSettings(raw: unknown): Settings {
   const privacyRaw = isRecord(raw.privacy) ? raw.privacy : {};
   const fingerprintingRaw = isRecord(raw.fingerprinting) ? raw.fingerprinting : {};
   const gpcRaw = isRecord(raw.gpc) ? raw.gpc : {};
+  const scriptletsRaw = isRecord(raw.scriptlets) ? raw.scriptlets : {};
+  const queryCleaningRaw = isRecord(raw.queryCleaning) ? raw.queryCleaning : {};
+  const updatesRaw = isRecord(raw.updates) ? raw.updates : {};
 
   const siteOverrides: Record<string, SiteOverride> = {};
   if (isRecord(raw.siteOverrides)) {
@@ -128,6 +143,12 @@ export function normalizeSettings(raw: unknown): Settings {
     },
     fingerprinting: { enabled: bool(fingerprintingRaw.enabled, defaults.fingerprinting.enabled) },
     gpc: { enabled: bool(gpcRaw.enabled, defaults.gpc.enabled) },
+    scriptlets: { enabled: bool(scriptletsRaw.enabled, defaults.scriptlets.enabled) },
+    queryCleaning: { enabled: bool(queryCleaningRaw.enabled, defaults.queryCleaning.enabled) },
+    updates: {
+      channel: pick(updatesRaw.channel, UPDATE_CHANNELS, defaults.updates.channel),
+      autoCheck: bool(updatesRaw.autoCheck, defaults.updates.autoCheck),
+    },
     customRules: typeof raw.customRules === 'string' ? raw.customRules.slice(0, MAX_CUSTOM_RULES_LENGTH) : '',
     siteOverrides,
     subscriptions,
@@ -208,7 +229,18 @@ export function mergeSettingsPatch(base: Settings, patch: unknown): Settings {
   ] as const) {
     if (key in patch) merged[key] = patch[key];
   }
-  for (const key of ['ads', 'youtube', 'cookies', 'distractions', 'privacy', 'fingerprinting', 'gpc'] as const) {
+  for (const key of [
+    'ads',
+    'youtube',
+    'cookies',
+    'distractions',
+    'privacy',
+    'fingerprinting',
+    'gpc',
+    'scriptlets',
+    'queryCleaning',
+    'updates',
+  ] as const) {
     if (isRecord(patch[key])) {
       const baseSection = base[key] as unknown as Record<string, unknown>;
       const nextSection: Record<string, unknown> = { ...baseSection, ...(patch[key] as Record<string, unknown>) };

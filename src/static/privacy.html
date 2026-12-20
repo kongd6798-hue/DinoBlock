@@ -23,13 +23,17 @@
       <p>The optional Global Privacy Control setting runs locally. When enabled, DinoBlock sets a page JavaScript property and asks Chrome to add a request header through declarativeNetRequest. It sends no data to DinoBlock.</p>
     </section>
     <section class="card">
+      <h2>Extension updates</h2>
+      <p>DinoBlock checks the official GitHub Releases API at startup, every 24 hours, or when you press Check for updates. The request contains no browsing data. GitHub may receive normal request data such as your IP address. Downloaded update assets come from the official GitHub release page.</p>
+    </section>
+    <section class="card">
       <h2>Filter updates</h2>
       <p>When you enable a filter subscription, DinoBlock downloads that public filter list directly from its publisher. The publisher may receive a normal HTTPS request.</p>
       <p>Downloaded lists are validated before use and are never executed as code.</p>
     </section>
     <section class="card">
       <h2>Permissions</h2>
-      <p>DinoBlock uses declarativeNetRequest, storage, alarms, and activeTab. It requests optional host permission for HTTPS sites so site-specific rules can work.</p>
+      <p>DinoBlock uses declarativeNetRequest, declarativeNetRequestWithHostAccess, storage, alarms, scripting, management, and host access for the five scriptlet shortener hosts and the GitHub Releases API. It requests optional host permission for HTTPS sites so site-specific rules and Global Privacy Control headers can work. Tracking query-parameter cleaning requests optional HTTP and HTTPS host access so declarativeNetRequest redirects can apply. Popup guard scriptlet code runs locally in the page; tracking query cleaning runs through declarativeNetRequest. Neither feature sends data to DinoBlock.</p>
     </section>
   </main>
 </body>

@@ -1,8 +1,9 @@
 import type { FilterMeta, Settings, Stats, Subscription } from './types';
 
-export const EXTENSION_VERSION = '1.3.0';
-export const BUNDLED_RULES_VERSION = '1.3.0';
+export const EXTENSION_VERSION = '1.4.0';
+export const BUNDLED_RULES_VERSION = '1.4.0';
 export const REPO_URL = 'https://github.com/kongd6798-hue/DinoLinux';
+export const DINOBLOCK_REPO_URL = 'https://github.com/kongd6798-hue/DinoBlock';
 export const GITHUB_PROFILE_URL = 'https://github.com/kongd6798-hue';
 
 export const BUILTIN_SUBSCRIPTIONS: Subscription[] = [
@@ -64,6 +65,9 @@ export function createDefaultSettings(): Settings {
     privacy: { enabled: true, emailTracking: true, liveChat: false, consentManagers: false },
     fingerprinting: { enabled: false },
     gpc: { enabled: false },
+    scriptlets: { enabled: true },
+    queryCleaning: { enabled: false },
+    updates: { channel: 'stable', autoCheck: true },
     customRules: '',
     siteOverrides: {},
     subscriptions: BUILTIN_SUBSCRIPTIONS.map((s) => ({ ...s })),

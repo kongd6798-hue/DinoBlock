@@ -1,5 +1,6 @@
 import { statsTotal } from '../core/defaults';
 import { findSiteOverrideKey, hostnameFromUrl, isSupportedPageUrl } from '../core/domain';
+import { isUpdateAvailable } from '../core/update';
 import type { PageContext, PopupState, Settings, SiteOverride } from '../core/types';
 import { applyI18n, formatNumber, initI18n, t } from '../ui/i18n';
 import { initTheme } from '../ui/theme';
@@ -10,9 +11,15 @@ interface StateResponse {
   error?: string;
 }
 
+interface UpdateActionResponse extends StateResponse {
+  messageKey?: string;
+}
+
 let state: PopupState | null = null;
 let page: PageContext = { url: '', domain: null, supported: false };
 let messageTimer: number | null = null;
+let notesOpen = false;
+let renderedUpdateVersion: string | null = null;
 
 function byId<T extends HTMLElement>(id: string): T | null {
   return document.getElementById(id) as T | null;
@@ -125,6 +132,97 @@ function render(): void {
           : 'popupCookiesSubAuto';
     cookieSub.textContent = t(key);
   }
+  renderUpdate();
+}
+
+function setUpdateMessage(text: string | null, error = false): void {
+  const node = byId<HTMLElement>('update-action-message');
+  if (!node) return;
+  if (!text) {
+    node.classList.add('hidden');
+    node.textContent = '';
+    return;
+  }
+  node.textContent = text;
+  node.classList.remove('hidden');
+  node.classList.toggle('error', error);
+}
+
+function renderUpdate(): void {
+  if (!state) return;
+  const notice = byId<HTMLElement>('update-notice');
+  if (!notice) return;
+  const update = state.update;
+  const latest = update.latest;
+  const visible = Boolean(latest && isUpdateAvailable(update) && update.dismissedVersion !== latest.version);
+  notice.classList.toggle('hidden', !visible);
+  if (!visible || !latest) return;
+
+  if (renderedUpdateVersion !== latest.version) {
+    renderedUpdateVersion = latest.version;
+    notesOpen = false;
+    setUpdateMessage(null);
+  }
+  setText('update-version-line', t('popupUpdateVersionLine', [latest.version, state.version]));
+  setText('update-release-name', latest.name);
+  setText('update-notes-text', latest.notes.trim() || t('popupUpdateNoNotes'));
+  const notes = byId<HTMLElement>('update-notes');
+  const whatsNew = byId<HTMLButtonElement>('update-whats-new');
+  notes?.classList.toggle('hidden', !notesOpen);
+  whatsNew?.setAttribute('aria-expanded', notesOpen ? 'true' : 'false');
+}
+
+async function refreshUpdateInBackground(): Promise<void> {
+  try {
+    const response = await send<StateResponse>({ type: 'dinoblock:checkUpdates', force: false });
+    if (response.ok && response.state) {
+      state = response.state;
+      render();
+    }
+  } catch {
+    // An update check must never block the popup or normal protection.
+  }
+}
+
+async function performUpdate(): Promise<void> {
+  if (!state?.update.latest) return;
+  const button = byId<HTMLButtonElement>('update-download');
+  if (button) button.disabled = true;
+  setUpdateMessage(null);
+  try {
+    const response = await send<UpdateActionResponse>({ type: 'dinoblock:performUpdate' });
+    if (response.state) state = response.state;
+    if (response.ok) {
+      setUpdateMessage(t(response.messageKey ?? 'popupUpdateUnpackedHelp'));
+    } else {
+      const key = response.messageKey ?? 'popupUpdateActionError';
+      setUpdateMessage(t(key, [response.error ?? t('errorGeneric')]), true);
+    }
+    renderUpdate();
+    const message = byId<HTMLElement>('update-action-message');
+    if (response.ok && message) {
+      message.classList.remove('hidden', 'error');
+      message.textContent = t(response.messageKey ?? 'popupUpdateUnpackedHelp');
+    }
+  } catch (error) {
+    setUpdateMessage(t('popupUpdateActionError', [error instanceof Error ? error.message : String(error)]), true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function dismissUpdate(): Promise<void> {
+  if (!state?.update.latest) return;
+  const version = state.update.latest.version;
+  try {
+    const response = await send<StateResponse>({ type: 'dinoblock:dismissUpdate', version });
+    if (response.ok && response.state) state = response.state;
+    else state.update = { ...state.update, dismissedVersion: version };
+  } catch {
+    state.update = { ...state.update, dismissedVersion: version };
+  }
+  notesOpen = false;
+  renderUpdate();
 }
 
 function updateStateFromResponse(response: StateResponse): boolean {
@@ -242,7 +340,15 @@ async function init(): Promise<void> {
   bindToggle('toggle-privacy', (checked) => updateSettings({ privacy: { enabled: checked } }));
   bindToggle('site-toggle', updateSite);
 
+  byId<HTMLButtonElement>('update-download')?.addEventListener('click', () => void performUpdate());
+  byId<HTMLButtonElement>('update-whats-new')?.addEventListener('click', () => {
+    notesOpen = !notesOpen;
+    renderUpdate();
+  });
+  byId<HTMLButtonElement>('update-later')?.addEventListener('click', () => void dismissUpdate());
+
   await load();
+  void refreshUpdateInBackground();
 }
 
 void init();

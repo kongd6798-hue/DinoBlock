@@ -6,6 +6,20 @@ import {
   emptyStats,
 } from '../core/defaults';
 import { normalizeDomain, validateSubscriptionUrl } from '../core/domain';
+import { scriptletRegistration } from '../core/scriptlets';
+import {
+  UpdateError,
+  chooseUpdateAction,
+  createDefaultUpdateState,
+  evaluateReleases,
+  fetchGithubReleases,
+  isUpdateAvailable,
+  normalizeUpdateState,
+  shouldRunScheduledCheck,
+  updateStateAfterFailure,
+  type FetchLike,
+  type UpdateActionKind,
+} from '../core/update';
 import {
   MAX_SITE_OVERRIDES,
   MAX_SUBSCRIPTIONS,
@@ -34,6 +48,7 @@ import type {
   Stats,
   SubscriptionCacheEntry,
   SubscriptionUpdateResult,
+  UpdateState,
 } from '../core/types';
 import { MAX_SUBSCRIPTION_RULES, buildDynamicRules, enabledStaticRulesets, validateRuleSet } from '../filtering/rules';
 import { parseAbpList } from '../filtering/parser';
@@ -46,12 +61,17 @@ const KEYS = {
   cache: 'subscriptionCache',
   rulesHash: 'rulesHash',
   lastPoll: 'lastMatchedPoll',
+  updateState: 'updateState',
+  updateEtag: 'updateEtag',
 } as const;
 
 const MAX_RULES_PER_SUBSCRIPTION = 3000;
 const MAX_SUBSCRIPTION_BYTES = 5_000_000;
 const STATS_POLL_ALARM = 'dinoblock-stats-poll';
 const FILTER_UPDATE_ALARM = 'dinoblock-filter-update';
+const UPDATE_CHECK_ALARM = 'dinoblock-update-check';
+const SCRIPTLET_SCRIPT_ID = 'dinoblock-scriptlets';
+const UPDATE_FETCH_TIMEOUT_MS = 15_000;
 
 let settings: Settings = createDefaultSettings();
 let sessionStats: Stats = emptyStats();
@@ -71,6 +91,9 @@ let statsTimer: number | null = null;
 let lastMatchedPoll = 0;
 let useDebugEvents = false;
 let pollInFlight: Promise<void> | null = null;
+let updateState: UpdateState = createDefaultUpdateState(EXTENSION_VERSION, 'stable');
+let updateEtag = '';
+let updateCheckInFlight: Promise<UpdateState> | null = null;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -160,9 +183,188 @@ async function ensureAlarms(): Promise<void> {
   try {
     await chrome.alarms.create(STATS_POLL_ALARM, { periodInMinutes: 1 });
     await chrome.alarms.create(FILTER_UPDATE_ALARM, { periodInMinutes: 1440 });
+    await chrome.alarms.create(UPDATE_CHECK_ALARM, { periodInMinutes: 1440 });
   } catch (error) {
     console.warn('DinoBlock: could not create alarms', error);
   }
+}
+
+function installedVersion(): string {
+  try {
+    return chrome.runtime.getManifest().version || EXTENSION_VERSION;
+  } catch {
+    return EXTENSION_VERSION;
+  }
+}
+
+async function persistUpdateState(): Promise<void> {
+  await chrome.storage.local.set({ [KEYS.updateState]: updateState });
+}
+
+async function applyUpdateBadge(): Promise<void> {
+  try {
+    if (isUpdateAvailable(updateState)) {
+      const version = updateState.latest?.version ?? '';
+      await chrome.action.setBadgeBackgroundColor({ color: '#D93025' });
+      await chrome.action.setBadgeText({ text: '!' });
+      const title =
+        chrome.i18n.getMessage('actionTitleUpdate', [version]) || `DinoBlock — Update ${version} available`;
+      await chrome.action.setTitle({ title });
+    } else {
+      await chrome.action.setBadgeText({ text: '' });
+      await chrome.action.setTitle({
+        title: chrome.i18n.getMessage('actionTitle') || 'DinoBlock — Ad & Privacy Protection',
+      });
+    }
+  } catch (error) {
+    console.warn('DinoBlock: update badge could not be set', error);
+  }
+}
+
+/** Register the packaged MAIN-world scriptlet only for enabled, non-excepted sites. */
+async function syncScriptlets(): Promise<void> {
+  try {
+    if (!chrome.scripting?.getRegisteredContentScripts) return;
+    const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [SCRIPTLET_SCRIPT_ID] });
+    const registration = scriptletRegistration(settings);
+    if (registration.matches.length > 0) {
+      const script: chrome.scripting.RegisteredContentScript = {
+        id: SCRIPTLET_SCRIPT_ID,
+        matches: registration.matches,
+        js: ['scriptlets-page.js'],
+        runAt: 'document_start',
+        world: 'MAIN',
+        allFrames: false,
+        persistAcrossSessions: true,
+      };
+      if (existing.length > 0) {
+        await chrome.scripting.updateContentScripts([script]);
+      } else {
+        await chrome.scripting.registerContentScripts([script]);
+      }
+    } else if (existing.length > 0) {
+      await chrome.scripting.unregisterContentScripts({ ids: [SCRIPTLET_SCRIPT_ID] });
+    }
+  } catch (error) {
+    console.warn('DinoBlock: scriptlet registration failed', error);
+  }
+}
+
+async function checkForUpdates(force: boolean): Promise<UpdateState> {
+  if (updateCheckInFlight) return updateCheckInFlight;
+  const currentVersion = installedVersion();
+  const channel = settings.updates.channel;
+  updateState = normalizeUpdateState(updateState, currentVersion, channel);
+  if (!force) {
+    if (!settings.updates.autoCheck) return updateState;
+    if (!shouldRunScheduledCheck(updateState)) return updateState;
+  }
+
+  const run = (async (): Promise<UpdateState> => {
+    updateState = { ...updateState, channel, currentVersion, status: 'checking', error: null };
+    const now = Date.now();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), UPDATE_FETCH_TIMEOUT_MS);
+    try {
+      const fetchImpl = globalThis.fetch.bind(globalThis) as unknown as FetchLike;
+      const result = await fetchGithubReleases(fetchImpl, {
+        etag: updateEtag || null,
+        now,
+        signal: controller.signal,
+      });
+      if (result.notModified) {
+        updateState = {
+          ...updateState,
+          channel,
+          currentVersion,
+          status: isUpdateAvailable(updateState, currentVersion) ? 'available' : 'up_to_date',
+          checkedAt: now,
+          error: null,
+          retryAt: null,
+        };
+      } else {
+        updateEtag = result.etag ?? '';
+        await chrome.storage.local.set({ [KEYS.updateEtag]: updateEtag });
+        const evaluated = evaluateReleases(result.releases, currentVersion, channel);
+        updateState = {
+          ...updateState,
+          channel,
+          currentVersion,
+          status: evaluated.status,
+          latest: evaluated.latest,
+          checkedAt: now,
+          error: null,
+          retryAt: null,
+        };
+      }
+    } catch (error) {
+      updateState = updateStateAfterFailure(updateState, error, currentVersion, channel);
+    } finally {
+      clearTimeout(timer);
+    }
+    try {
+      await persistUpdateState();
+    } catch (error) {
+      console.warn('DinoBlock: update state save failed', error);
+    }
+    await applyUpdateBadge();
+    return updateState;
+  })();
+
+  updateCheckInFlight = run.finally(() => {
+    updateCheckInFlight = null;
+  });
+  return updateCheckInFlight;
+}
+
+function maybeAutoCheckUpdates(): void {
+  if (!settings.updates.autoCheck) return;
+  if (!shouldRunScheduledCheck(updateState)) return;
+  void checkForUpdates(false).catch((error) => console.warn('DinoBlock: automatic update check failed', error));
+}
+
+function requestChromeUpdateCheck(): Promise<string> {
+  return new Promise((resolve) => {
+    try {
+      chrome.runtime.requestUpdateCheck((status) => resolve(status));
+    } catch {
+      resolve('error');
+    }
+  });
+}
+
+interface PerformUpdateResult {
+  ok: boolean;
+  action?: UpdateActionKind;
+  url?: string;
+  messageKey?: string;
+  error?: string;
+}
+
+async function performUpdateAction(): Promise<PerformUpdateResult> {
+  if (!isUpdateAvailable(updateState) || !updateState.latest) {
+    return { ok: false, error: 'No verified update is available.', messageKey: 'popupUpdateUnavailable' };
+  }
+  let installType = 'development';
+  try {
+    const self = await chrome.management.getSelf();
+    installType = self.installType;
+  } catch {
+    installType = 'development';
+  }
+  let checkStatus = 'not_checked';
+  if (installType !== 'development') {
+    checkStatus = await requestChromeUpdateCheck();
+  }
+  const chosen = chooseUpdateAction(installType, checkStatus, updateState.latest);
+  if (chosen.url) {
+    try {
+      await chrome.tabs.create({ url: chosen.url });
+    } catch (error) {
+      return { ok: false, error: errorMessage(error), messageKey: 'popupUpdateActionError' };
+    }
+  }
+  return { ok: true, action: chosen.action, url: chosen.url, messageKey: chosen.messageKey };
 }
 
 async function syncRules(force: boolean): Promise<void> {
@@ -208,7 +410,14 @@ async function syncRules(force: boolean): Promise<void> {
 
 async function init(): Promise<void> {
   const [local, session] = await Promise.all([
-    chrome.storage.local.get([KEYS.settings, KEYS.total, KEYS.filterMeta, KEYS.cache]),
+    chrome.storage.local.get([
+      KEYS.settings,
+      KEYS.total,
+      KEYS.filterMeta,
+      KEYS.cache,
+      KEYS.updateState,
+      KEYS.updateEtag,
+    ]),
     chrome.storage.session.get([KEYS.session, KEYS.lastPoll]),
   ]);
 
@@ -217,6 +426,8 @@ async function init(): Promise<void> {
   sessionStats = sanitizeStats(session[KEYS.session]);
   filterMeta = normalizeFilterMeta(local[KEYS.filterMeta]);
   subscriptionCache = sanitizeSubscriptionCache(local[KEYS.cache]);
+  updateState = normalizeUpdateState(local[KEYS.updateState], installedVersion(), settings.updates.channel);
+  updateEtag = typeof local[KEYS.updateEtag] === 'string' ? (local[KEYS.updateEtag] as string) : '';
   lastMatchedPoll = typeof session[KEYS.lastPoll] === 'number' ? (session[KEYS.lastPoll] as number) : Date.now();
   useDebugEvents = Boolean(chrome.declarativeNetRequest.onRuleMatchedDebug);
 
@@ -226,6 +437,8 @@ async function init(): Promise<void> {
     [KEYS.total]: totalStats,
     [KEYS.filterMeta]: filterMeta,
     [KEYS.cache]: subscriptionCache,
+    [KEYS.updateState]: updateState,
+    [KEYS.updateEtag]: updateEtag,
   });
   await chrome.storage.session.set({ [KEYS.session]: sessionStats, [KEYS.lastPoll]: lastMatchedPoll });
 
@@ -235,10 +448,13 @@ async function init(): Promise<void> {
   } catch (error) {
     console.error('DinoBlock: initial rule sync failed', error);
   }
+  await syncScriptlets();
+  await applyUpdateBadge();
 
   if (!useDebugEvents) {
     void pollMatchedRules().catch((error) => console.warn('DinoBlock: matched-rule poll failed', error));
   }
+  maybeAutoCheckUpdates();
 }
 
 function ensureInit(): Promise<void> {
@@ -287,14 +503,30 @@ async function applySettings(next: Settings): Promise<{ ok: boolean; error?: str
     return { ok: false, error: `Rules are invalid: ${validation.errors.slice(0, 3).join(' ')}` };
   }
   const previous = settings;
+  const channelChanged = next.updates.channel !== previous.updates.channel;
+  const autoCheckEnabled = !previous.updates.autoCheck && next.updates.autoCheck;
   await saveSettings(next);
   try {
     await syncRules(true);
+    await syncScriptlets();
+    if (channelChanged) {
+      updateState = {
+        ...createDefaultUpdateState(installedVersion(), next.updates.channel),
+        dismissedVersion: updateState.dismissedVersion,
+      };
+      updateEtag = '';
+      await chrome.storage.local.set({ [KEYS.updateState]: updateState, [KEYS.updateEtag]: updateEtag });
+      await applyUpdateBadge();
+    }
+    if (channelChanged || autoCheckEnabled) {
+      void checkForUpdates(true).catch((error) => console.warn('DinoBlock: update check after settings failed', error));
+    }
     return { ok: true };
   } catch (error) {
     await saveSettings(previous);
     try {
       await syncRules(true);
+      await syncScriptlets();
     } catch (rollbackError) {
       console.error('DinoBlock: rollback sync failed', rollbackError);
     }
@@ -308,7 +540,8 @@ function statePayload() {
     session: sessionStats,
     total: totalStats,
     filterMeta,
-    version: EXTENSION_VERSION,
+    version: installedVersion(),
+    update: updateState,
     subscriptionStatus: Object.fromEntries(
       settings.subscriptions.map((sub) => {
         const cached = subscriptionCache[sub.id];
@@ -578,6 +811,22 @@ async function handleMessage(
       await persistStatsNow();
       return { ok: true, state: statePayload() };
     }
+    case 'dinoblock:checkUpdates': {
+      await checkForUpdates(Boolean(message.force));
+      return { ok: true, update: updateState, state: statePayload() };
+    }
+    case 'dinoblock:dismissUpdate': {
+      const version = typeof message.version === 'string' ? message.version : updateState.latest?.version;
+      if (version) {
+        updateState = { ...updateState, dismissedVersion: version };
+        await persistUpdateState();
+      }
+      return { ok: true, state: statePayload() };
+    }
+    case 'dinoblock:performUpdate': {
+      const result = await performUpdateAction();
+      return { ...result, state: statePayload() };
+    }
     case 'dinoblock:addSubscription': {
       if (settings.subscriptions.length >= MAX_SUBSCRIPTIONS) {
         return { ok: false, error: `Subscriptions are limited to ${MAX_SUBSCRIPTIONS} entries.` };
@@ -642,6 +891,8 @@ chrome.alarms.onAlarm.addListener((alarm) => {
         if (settings.autoUpdateFilters && settings.subscriptions.some((s) => s.enabled)) {
           await updateFilters();
         }
+      } else if (alarm.name === UPDATE_CHECK_ALARM) {
+        await checkForUpdates(false);
       }
     })
     .catch((error) => console.warn('DinoBlock: alarm handler failed', error));
@@ -659,6 +910,7 @@ chrome.runtime.onStartup.addListener(() => {
         const result = await applySettings({ ...settings, enabled: false });
         if (!result.ok) console.warn('DinoBlock: startup preference could not be applied', result.error);
       }
+      maybeAutoCheckUpdates();
     })
     .catch((error) => console.error('DinoBlock: startup init failed', error));
 });

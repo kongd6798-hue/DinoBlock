@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.4.0
+
+Advanced privacy fixes, optional tracking-parameter cleaning, popup scriptlet protection, and a GitHub Update Manager. Bundled rules increased from 400 to 406.
+
+- Added third-party EFF Cover Your Tracks simulator hosts (`trackersimulator.org`, `eviltracker.net`, `do-not-tracker.org`) to privacy rules. An actual EFF run now reports tracking ads blocked and invisible trackers blocked.
+- Added narrow error-monitoring and ad-creative rules for AdBlock Tester gaps: `js.sentry-cdn.com`, `d2wy8f7a9ursnm.cloudfront.net`, and the path `/banners/pr_advertising_ads_banner.` for image, object, and other requests. Measured AdBlock Tester score improved from 70/100 to 87/100; obsolete Flash file loading still fails.
+- Added optional tracking query-parameter cleaning (off by default). It uses 62 declarativeNetRequest redirect rules built from a reviewed allowlist of 31 tracking parameters, keeps unrelated parameters and URL fragments, and honors global and per-site opt-outs. It requires optional HTTP and HTTPS host access because redirect rules need host permission. Login, checkout, search, signed URL, and affiliate parameters are not in the allowlist.
+- Added a MAIN-world popup guard scriptlet for five ad-monetized shorteners (`exe.io`, `shrinkme.io`, `shrinkearn.com`, `shorturl.at`, `clk.sh`). It wraps `window.open` only, blocks known ad hosts and unactivated cross-site popups, and preserves user-clicked links, same-site links, `about:blank`, non-HTTP(S) URLs, and OAuth/login/payment allowlisted hosts. It has a global opt-out and a per-site opt-out and never patches timers.
+- Added the GitHub Update Manager. It reads official GitHub Releases metadata, compares semantic versions, supports stable and development channels, filters drafts and malformed releases, validates HTTPS official URLs, caches with ETag, checks at startup and every 24 hours, handles offline and rate-limit errors, and shows a red `!` badge plus a popup notice with release notes and Update, What's New, and Later actions. Managed installs request a Chrome update check; unpacked installs open the official release asset and explain the manual update. It never claims a completed update or self-updates.
+- Added per-site `scriptlets` and `queryCleaning` exceptions, settings, options UI, and English and Italian locale strings.
+- Added unit tests for update version/security/fetch logic, query-cleaning rules and exceptions, and popup guard decisions. Added an E2E regression matrix covering scriptlet registration and runtime guard behavior, query cleaning on redirects, searches, login, affiliate, signed URLs, fragments, exceptions, and live Update Manager behavior.
+- Updated README, FEATURES, TESTING, LIMITATIONS, ARCHITECTURE, options documentation, and privacy documentation.
+- Verified in Playwright Chromium 161: EFF default blocks tracking ads and invisible trackers, measured fingerprint baseline 16.67 bits (nearly unique) vs optional fingerprinting plus GPC 18.26 bits (unique); AdBlock Tester 87/100; `npm run test:all` passes.
+
 ## 1.3.0
 
 Expanded privacy and tracking protection after auditing the Super Adblock Test benchmark and v1.2.0 results.

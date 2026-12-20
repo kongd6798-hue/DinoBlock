@@ -1,6 +1,7 @@
 export type Theme = 'system' | 'dark' | 'light';
 export type Language = 'auto' | 'en' | 'it';
 export type CookieMode = 'auto' | 'manual' | 'disabled';
+export type UpdateChannel = 'stable' | 'development';
 
 export type AdCategory = 'display' | 'popups' | 'sponsored';
 export type DistractionCategory = 'newsletter' | 'popups' | 'social' | 'promos' | 'notifications';
@@ -13,6 +14,8 @@ export interface SiteOverride {
   distractions?: boolean;
   privacy?: boolean;
   fingerprinting?: boolean;
+  scriptlets?: boolean;
+  queryCleaning?: boolean;
 }
 
 export type SubscriptionCategory = 'ads' | 'privacy' | 'distractions';
@@ -65,6 +68,16 @@ export interface Settings {
   };
   gpc: {
     enabled: boolean;
+  };
+  scriptlets: {
+    enabled: boolean;
+  };
+  queryCleaning: {
+    enabled: boolean;
+  };
+  updates: {
+    channel: UpdateChannel;
+    autoCheck: boolean;
   };
   customRules: string;
   siteOverrides: Record<string, SiteOverride>;
@@ -124,10 +137,35 @@ export interface DnrHeaderOperation {
   value?: string;
 }
 
+export interface DnrQueryTransform {
+  removeParams?: string[];
+  addOrReplaceParams?: Array<{ key: string; value: string; replaceOnly?: boolean }>;
+}
+
+export interface DnrUrlTransform {
+  scheme?: string;
+  host?: string;
+  port?: string;
+  path?: string;
+  query?: string;
+  queryTransform?: DnrQueryTransform;
+  fragment?: string;
+  username?: string;
+  password?: string;
+}
+
+export interface DnrRedirectAction {
+  url?: string;
+  extensionPath?: string;
+  regexSubstitution?: string;
+  transform?: DnrUrlTransform;
+}
+
 export interface DnrRuleAction {
-  type: 'block' | 'allow' | 'allowAllRequests' | 'upgradeScheme' | 'modifyHeaders';
+  type: 'block' | 'allow' | 'allowAllRequests' | 'upgradeScheme' | 'modifyHeaders' | 'redirect';
   requestHeaders?: DnrHeaderOperation[];
   responseHeaders?: DnrHeaderOperation[];
+  redirect?: DnrRedirectAction;
 }
 
 export interface DnrRuleCondition {
@@ -232,6 +270,44 @@ export interface SubscriptionStatus {
   lastUpdated: number;
 }
 
+export interface ReleaseAsset {
+  name: string;
+  url: string;
+  size: number;
+  digest: string | null;
+}
+
+export interface ReleaseInfo {
+  version: string;
+  tag: string;
+  name: string;
+  url: string;
+  notes: string;
+  publishedAt: string;
+  prerelease: boolean;
+  asset: ReleaseAsset | null;
+}
+
+export type UpdateStatus =
+  | 'idle'
+  | 'checking'
+  | 'up_to_date'
+  | 'available'
+  | 'error'
+  | 'rate_limited'
+  | 'offline';
+
+export interface UpdateState {
+  channel: UpdateChannel;
+  status: UpdateStatus;
+  currentVersion: string;
+  latest: ReleaseInfo | null;
+  checkedAt: number | null;
+  error: string | null;
+  retryAt: number | null;
+  dismissedVersion: string | null;
+}
+
 export interface PopupState {
   settings: Settings;
   session: Stats;
@@ -239,6 +315,7 @@ export interface PopupState {
   filterMeta: FilterMeta;
   version: string;
   subscriptionStatus: Record<string, SubscriptionStatus>;
+  update: UpdateState;
 }
 
 export interface PageContext {

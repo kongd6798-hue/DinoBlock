@@ -22,6 +22,8 @@ DinoBlock is an independent Manifest V3 extension in the DinoLinux project famil
 - Optional email marketing tracker ruleset (on by default). It covers third-party pixels, click trackers, and messaging scripts in web pages. It does not read email inboxes.
 - Optional live chat widget ruleset (off by default) and consent manager script ruleset (off by default). Site privacy exceptions cover both.
 - Optional Global Privacy Control setting (off by default): sets `navigator.globalPrivacyControl` and adds a dynamic `Sec-GPC: 1` header rule. The header needs optional HTTPS host access.
+- Third-party EFF Cover Your Tracks simulator hosts (`trackersimulator.org`, `eviltracker.net`, `do-not-tracker.org`) and narrow error-monitoring and ad-creative rules for `js.sentry-cdn.com`, `d2wy8f7a9ursnm.cloudfront.net`, and `/banners/pr_advertising_ads_banner.`.
+- Optional tracking query-parameter cleaning (off by default): removes only a reviewed allowlist of 31 tracking parameters using declarativeNetRequest redirect rules, keeps unrelated parameters and fragments, and honors global opt-out, paused sites, and per-site exceptions. Needs optional HTTP and HTTPS host access.
 - Optional filter subscriptions for EasyList, EasyPrivacy, and EasyList Cookie. Subscriptions are disabled by default.
 
 ## YouTube protection
@@ -50,6 +52,21 @@ DinoBlock is an independent Manifest V3 extension in the DinoLinux project famil
   - Can be disabled per website.
   - Covers canvas `getImageData` and audio `getChannelData` only. It does not change canvas `toDataURL` or `toBlob`, WebGL, fonts, hardware, or screen metrics.
 - Optional Global Privacy Control: off by default, user-controlled, sets the JavaScript property and dynamic `Sec-GPC` header rule, and does not claim legal compliance. Dedicated Worker globals are not patched.
+
+## Popup guard scriptlet
+
+- On by default for the HTTPS hosts `exe.io`, `shrinkme.io`, `shrinkearn.com`, `shorturl.at`, and `clk.sh` (root and `www`).
+- Wraps `window.open` only. Blocks known ad hosts and unactivated cross-site popups.
+- Preserves user-clicked links, same-site links, `about:blank`, non-HTTP(S) URLs, and allowlisted login, OAuth, and payment hosts.
+- Global opt-out in Privacy controls and per-site `scriptlets` exception in Website controls.
+
+## Update Manager
+
+- Checks the official GitHub Releases API `https://api.github.com/repos/kongd6798-hue/DinoBlock/releases?per_page=30` at startup and every 24 hours, with a manual check button.
+- Stable and development channels. Stable ignores pre-releases; development includes them.
+- Semantic version comparison, draft and malformed release filtering, official HTTPS URL validation, ETag caching, offline and rate-limit handling.
+- Red `!` toolbar badge and popup notice with dynamic version, release notes, and Update, What's New, and Later actions.
+- Managed installs call `chrome.runtime.requestUpdateCheck`. Unpacked installs open the official release asset and explain the manual update. No automatic self-update or false completion claim.
 
 ## Interface
 

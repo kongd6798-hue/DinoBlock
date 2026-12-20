@@ -1,6 +1,6 @@
 {
   "name": "dinoblock",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "DinoBlock | Ad & Privacy Protection - Block Ads. Protect Privacy. Browse Freely.",
   "license": "MIT",
@@ -12,7 +12,7 @@
     "icons": "node scripts/generate-icons.mjs",
     "test": "npm run test:unit",
     "test:unit": "tsx --test tests/unit/*.test.ts",
-    "test:e2e": "node tests/e2e/run.mjs",
+    "test:e2e": "node tests/e2e/run.mjs && node tests/e2e/matrix.mjs",
     "test:all": "npm run typecheck && npm run test:unit && npm run build && npm run test:e2e"
   },
   "devDependencies": {

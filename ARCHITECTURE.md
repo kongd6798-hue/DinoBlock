@@ -1,1 +1,32 @@
-# Architecture\n\nDinoBlock uses a Manifest V3 service worker, content scripts, and declarativeNetRequest rules.\n\n## Modules\n\n- core: settings, domain helpers, counters\n- filtering: rule parsing, DNR rule building (domain, path, and regex entries), selectors\n- content: cosmetic, cookie, YouTube, optional fingerprinting protection, and event batching\n- ui: popup and options rendering\n- background: state, rule sync, filters, diagnostics\n
+# Architecture
+
+DinoBlock uses a Manifest V3 service worker, content scripts, declarativeNetRequest rules, and registered page scriptlets.
+
+## Modules
+
+- `core`: settings and defaults, domain helpers, counters, query-cleaning allowlist, scriptlet site list and popup decision logic, and update version/fetch/state logic.
+- `filtering`: rule parsing, DNR rule building (domain, path, regex, GPC header, and query-cleaning redirect entries), and selectors.
+- `content`: cosmetic, cookie, YouTube, optional fingerprinting protection, and event batching.
+- `content/scriptlets-page.ts`: MAIN-world popup guard for the five opted-in shortener hosts. It wraps `window.open` and delegates allowed calls to the original function.
+- `ui`: popup and options rendering, including the update notice and release notes.
+- `background`: state, filter sync, scriptlet registration sync, update checks and badge state, filters, and diagnostics.
+
+## Update Manager
+
+`src/core/update.ts` contains the testable update logic:
+
+- Semantic version parsing and comparison, including pre-release identifiers.
+- Stable channel filtering of pre-releases and development channel acceptance.
+- Draft, malformed tag, missing asset, and non-official URL rejection.
+- GitHub Releases fetch with ETag caching, offline handling, and HTTP 403/429 rate-limit handling.
+- Normalized update state with installed version verification, channel, cache timestamps, and dismissed version.
+
+The service worker schedules `UPDATE_CHECK_ALARM` every 24 hours, runs an initial check at startup or install, and handles manual checks. A verified newer release sets a red `!` action badge. The popup reads state through messages and renders localized release notes and actions. For unpacked installs, Update opens the verified official GitHub release asset in a new tab and shows a manual-update message. For managed installs, it calls `chrome.runtime.requestUpdateCheck` and reports the result without claiming an update completed unless Chrome reports one.
+
+## Query cleaning
+
+`src/core/query-cleaning.ts` holds the reviewed 31-parameter tracking allowlist. Chrome rejected one large regex redirect rule because the compiled regex exceeded the 2KB memory limit, so `src/filtering/rules.ts` creates two declarativeNetRequest redirect rules per parameter (`?param=` and `&param=`, IDs 9200–9261) with `queryTransform.removeParams`. Rules need `declarativeNetRequestWithHostAccess` and optional HTTP/HTTPS host access. Site exceptions use `excludedRequestDomains`.
+
+## Scriptlets
+
+`src/core/scriptlets.ts` lists the five shortener hosts and creates exact apex and `www` HTTPS matches. The service worker registers `scriptlets-page.js` with `chrome.scripting.registerContentScripts` in `world: MAIN` at `document_start`. Global or per-site opt-out unregisters or narrows the registration. `src/core/scriptlet-guard.ts` contains the pure decision function and the installer; the page script applies the guard to the real `window.open` when the page loads.

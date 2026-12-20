@@ -1,6 +1,7 @@
 import { domainMatches, normalizeDomain } from '../core/domain';
 import { FILTER_DATA, disabledNetworkCategories, filterConditionFor, type FilterCategory } from './domains';
 import { ALL_RESOURCE_TYPES, SUBRESOURCE_TYPES, compileCustomRules, ruleKey, subscriptionCategoryToRuleCategory } from './parser';
+import { REMOVABLE_TRACKING_PARAMS, trackingParamUrlFilters } from '../core/query-cleaning';
 import type {
   DnrResourceType,
   DnrRule,
@@ -34,6 +35,7 @@ export const MAX_SITE_ALLOW_RULES = 100;
 
 export const DYNAMIC_ID_RANGES = {
   gpc: { start: 9_000, end: 9_099 },
+  queryCleaning: { start: 9_200, end: 9_299 },
   custom: { start: 10_000, end: 19_999 },
   siteAllow: { start: 20_000, end: 20_999 },
   siteCategory: { start: 21_000, end: 29_999 },
@@ -42,7 +44,7 @@ export const DYNAMIC_ID_RANGES = {
 } as const;
 
 const VALID_RESOURCE_TYPES = new Set<string>(ALL_RESOURCE_TYPES);
-const VALID_ACTION_TYPES = new Set(['block', 'allow', 'allowAllRequests', 'upgradeScheme', 'modifyHeaders']);
+const VALID_ACTION_TYPES = new Set(['block', 'allow', 'allowAllRequests', 'upgradeScheme', 'modifyHeaders', 'redirect']);
 const RULE_DOMAIN_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
 
 export interface StaticRuleSets {
@@ -148,6 +150,69 @@ export function validateDnrRule(rule: unknown, index = 0): string[] {
     const types = cond?.resourceTypes;
     if (!Array.isArray(types) || types.length === 0 || types.some((t) => t !== 'main_frame' && t !== 'sub_frame')) {
       errors.push(`${prefix} allowAllRequests needs only main_frame/sub_frame resource types.`);
+    }
+  } else if (action.type === 'redirect') {
+    const redirect = action.redirect as Record<string, unknown> | undefined;
+    if (!redirect || typeof redirect !== 'object' || Array.isArray(redirect)) {
+      errors.push(`${prefix}.action.redirect is missing.`);
+    } else {
+      const forms = ['url', 'extensionPath', 'regexSubstitution', 'transform'].filter((key) => redirect[key] !== undefined);
+      if (forms.length !== 1) {
+        errors.push(`${prefix}.action.redirect needs exactly one redirect form.`);
+      }
+      if (redirect.url !== undefined && (typeof redirect.url !== 'string' || !/^https?:\/\//i.test(redirect.url))) {
+        errors.push(`${prefix}.action.redirect.url must be an http(s) URL.`);
+      }
+      if (redirect.extensionPath !== undefined && (typeof redirect.extensionPath !== 'string' || !redirect.extensionPath.startsWith('/'))) {
+        errors.push(`${prefix}.action.redirect.extensionPath must start with a slash.`);
+      }
+      if (redirect.regexSubstitution !== undefined && typeof redirect.regexSubstitution !== 'string') {
+        errors.push(`${prefix}.action.redirect.regexSubstitution must be a string.`);
+      }
+      if (redirect.transform !== undefined) {
+        const transform = redirect.transform as Record<string, unknown>;
+        if (!transform || typeof transform !== 'object' || Array.isArray(transform)) {
+          errors.push(`${prefix}.action.redirect.transform must be an object.`);
+        } else {
+          for (const field of ['scheme', 'host', 'port', 'path', 'query', 'fragment', 'username', 'password'] as const) {
+            if (transform[field] !== undefined && typeof transform[field] !== 'string') {
+              errors.push(`${prefix}.action.redirect.transform.${field} must be a string.`);
+            }
+          }
+          if (transform.query !== undefined && transform.queryTransform !== undefined) {
+            errors.push(`${prefix}.action.redirect.transform cannot use query and queryTransform together.`);
+          }
+          if (transform.queryTransform !== undefined) {
+            const queryTransform = transform.queryTransform as Record<string, unknown>;
+            if (!queryTransform || typeof queryTransform !== 'object' || Array.isArray(queryTransform)) {
+              errors.push(`${prefix}.action.redirect.transform.queryTransform must be an object.`);
+            } else {
+              if (queryTransform.removeParams !== undefined) {
+                if (!Array.isArray(queryTransform.removeParams) || queryTransform.removeParams.length === 0) {
+                  errors.push(`${prefix}.action.redirect.transform.queryTransform.removeParams must be a non-empty array.`);
+                } else {
+                  for (const param of queryTransform.removeParams) {
+                    if (typeof param !== 'string' || !/^[A-Za-z0-9_.-]{1,80}$/.test(param)) {
+                      errors.push(`${prefix}.action.redirect.transform.queryTransform.removeParams has an invalid key.`);
+                    }
+                  }
+                }
+              }
+              if (queryTransform.addOrReplaceParams !== undefined) {
+                if (!Array.isArray(queryTransform.addOrReplaceParams)) {
+                  errors.push(`${prefix}.action.redirect.transform.queryTransform.addOrReplaceParams must be an array.`);
+                } else {
+                  for (const item of queryTransform.addOrReplaceParams) {
+                    if (typeof item !== 'object' || item === null || typeof (item as Record<string, unknown>).key !== 'string' || typeof (item as Record<string, unknown>).value !== 'string') {
+                      errors.push(`${prefix}.action.redirect.transform.queryTransform.addOrReplaceParams has an invalid entry.`);
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   } else if (action.type === 'modifyHeaders') {
     const validateHeaders = (headers: unknown, field: string, requireValue: boolean) => {
@@ -356,6 +421,41 @@ export function buildDynamicRules(input: DynamicBuildInput): DynamicBuildResult 
       },
       condition: { urlFilter: '*', resourceTypes: [...ALL_RESOURCE_TYPES] },
     });
+  }
+
+  // 1c. Optional tracking query parameter removal. Redirects need host access; Chrome only
+  // applies this rule when the user granted the optional HTTP(S) host permission.
+  if (settings.queryCleaning.enabled) {
+    const excluded = Object.entries(settings.siteOverrides)
+      .filter(([, override]) => override.enabled === false || override.queryCleaning === false)
+      .map(([domain]) => domain)
+      .sort();
+    let queryRuleIndex = 0;
+    for (const urlFilter of trackingParamUrlFilters()) {
+      const id = DYNAMIC_ID_RANGES.queryCleaning.start + queryRuleIndex;
+      if (id > DYNAMIC_ID_RANGES.queryCleaning.end) {
+        truncated = true;
+        break;
+      }
+      const condition: DnrRule['condition'] = {
+        urlFilter,
+        resourceTypes: ['main_frame'],
+      };
+      if (excluded.length) condition.excludedRequestDomains = excluded;
+      if (
+        addRule({
+          id,
+          priority: 10,
+          action: {
+            type: 'redirect',
+            redirect: { transform: { queryTransform: { removeParams: [...REMOVABLE_TRACKING_PARAMS] } } },
+          },
+          condition,
+        })
+      ) {
+        queryRuleIndex += 1;
+      }
+    }
   }
 
   // 2. Per-site category allow rules (best effort for network categories).

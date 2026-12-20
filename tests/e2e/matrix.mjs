@@ -1,0 +1,396 @@
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const sourceExtension = path.join(root, 'dist');
+const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'dinoblock-e2e-'));
+const extensionPath = path.join(tempRoot, 'extension');
+await cp(sourceExtension, extensionPath, { recursive: true });
+
+// This test build is version 0.0.1 so the live GitHub pre-release is newer. It also grants
+// host access directly so query-cleaning redirects can be measured in headless Chromium.
+const manifestPath = path.join(extensionPath, 'manifest.json');
+const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+manifest.version = '0.0.1';
+manifest.host_permissions = [...new Set([...(manifest.host_permissions ?? []), '<all_urls>'])];
+await writeFile(manifestPath, JSON.stringify(manifest, null, 2));
+
+const hits = [];
+const server = http.createServer((req, res) => {
+  const url = req.url ?? '/';
+  hits.push(url);
+  if (url.startsWith('/go')) {
+    res.statusCode = 302;
+    res.setHeader('Location', '/page?utm_source=redirect&keep=1&fbclid=redirect#frag');
+    res.end();
+    return;
+  }
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.end('<!doctype html><title>DinoBlock matrix</title><p>ok</p>');
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const port = server.address().port;
+const base = `http://127.0.0.1:${port}`;
+
+const context = await chromium.launchPersistentContext('', {
+  channel: 'chromium',
+  headless: true,
+  args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
+});
+let serviceWorker = context.serviceWorkers()[0];
+if (!serviceWorker) serviceWorker = await context.waitForEvent('serviceworker', { timeout: 15000 });
+const extensionId = new URL(serviceWorker.url()).hostname;
+
+const extPage = await context.newPage();
+await extPage.goto(`chrome-extension://${extensionId}/popup.html`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const send = (message) => extPage.evaluate((payload) => chrome.runtime.sendMessage(payload), message);
+async function waitFor(check, timeout = 30000, interval = 300) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    const value = await check().catch(() => null);
+    if (value) return value;
+    await wait(interval);
+  }
+  return null;
+}
+
+const results = {};
+const failures = [];
+function check(name, condition, detail = '') {
+  results[name] = Boolean(condition);
+  if (!condition) failures.push(`${name}${detail ? `: ${detail}` : ''}`);
+}
+
+async function readUpdate() {
+  const response = await send({ type: 'dinoblock:getState' });
+  return response?.state?.update ?? null;
+}
+
+async function readBadge() {
+  return serviceWorker.evaluate(async () => ({
+    text: await chrome.action.getBadgeText({}),
+    color: await chrome.action.getBadgeBackgroundColor({}),
+    title: await chrome.action.getTitle({}),
+  }));
+}
+
+// 1. Scriptlet registration: packaged MAIN-world script, global opt-out, and per-site opt-out.
+let scriptlet = await waitFor(async () => {
+  const list = await serviceWorker.evaluate(() => chrome.scripting.getRegisteredContentScripts());
+  return list.find((script) => script.id === 'dinoblock-scriptlets') ?? null;
+}, 15000);
+let scripts = scriptlet ? [scriptlet] : [];
+check(
+  'scriptletRegisteredNarrow',
+  Boolean(
+    scriptlet &&
+      scriptlet.world === 'MAIN' &&
+      scriptlet.runAt === 'document_start' &&
+      scriptlet.js?.includes('scriptlets-page.js') &&
+      scriptlet.matches?.includes('https://exe.io/*') &&
+      scriptlet.matches?.includes('https://shrinkme.io/*') &&
+      scriptlet.matches?.length === 10,
+  ),
+  JSON.stringify(scriptlet ?? null),
+);
+
+await send({ type: 'dinoblock:updateSettings', patch: { scriptlets: { enabled: false } } });
+scripts = await serviceWorker.evaluate(() => chrome.scripting.getRegisteredContentScripts());
+check('scriptletGlobalOptOut', !scripts.some((script) => script.id === 'dinoblock-scriptlets'));
+
+await send({ type: 'dinoblock:updateSettings', patch: { scriptlets: { enabled: true } } });
+await send({ type: 'dinoblock:setSiteOverride', domain: 'exe.io', override: { scriptlets: false } });
+scripts = await serviceWorker.evaluate(() => chrome.scripting.getRegisteredContentScripts());
+scriptlet = scripts.find((script) => script.id === 'dinoblock-scriptlets');
+check(
+  'scriptletSiteException',
+  Boolean(
+    scriptlet &&
+      !scriptlet.matches?.includes('https://exe.io/*') &&
+      !scriptlet.matches?.includes('https://www.exe.io/*') &&
+      scriptlet.matches?.includes('https://shrinkme.io/*'),
+  ),
+  JSON.stringify(scriptlet ?? null),
+);
+await send({ type: 'dinoblock:setSiteOverride', domain: 'exe.io', override: null });
+
+// 2. Tracking query parameter cleaning.
+const cleanEnable = await send({ type: 'dinoblock:updateSettings', patch: { queryCleaning: { enabled: true } } });
+const dynamicRules = await serviceWorker.evaluate(() => chrome.declarativeNetRequest.getDynamicRules());
+const queryRules = dynamicRules.filter((rule) => rule.action.type === 'redirect');
+check('queryCleaningRulesCreated', cleanEnable.ok && queryRules.length === 62, `${queryRules.length} redirect rules`);
+
+async function navigate(url) {
+  const page = await context.newPage();
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 });
+  const finalUrl = page.url();
+  await page.close();
+  return finalUrl;
+}
+
+check(
+  'queryCleaningRemovesTrackingKeepsRestAndFragment',
+  (await navigate(`${base}/page?utm_source=news&keep=1&fbclid=abc&session=xyz&utm_medium=email&gclid=def#frag`)) ===
+    `${base}/page?keep=1&session=xyz#frag`,
+);
+check('queryCleaningNormalLinkUnchanged', (await navigate(`${base}/page?keep=1#frag`)) === `${base}/page?keep=1#frag`);
+check(
+  'queryCleaningSearchKeepsQuery',
+  (await navigate(`${base}/search?q=hello&utm_source=news&fbclid=x&keep=1`)) === `${base}/search?q=hello&keep=1`,
+);
+check(
+  'queryCleaningLoginRedirectUnchanged',
+  (await navigate(`${base}/login?redirect=%2Fdashboard&state=abc&code=123`)) ===
+    `${base}/login?redirect=%2Fdashboard&state=abc&code=123`,
+);
+check(
+  'queryCleaningAffiliateProductUnchanged',
+  (await navigate(`${base}/product?aff=123&ref=shop&product=9`)) === `${base}/product?aff=123&ref=shop&product=9`,
+);
+check(
+  'queryCleaningSignedUrlUnchanged',
+  (await navigate(`${base}/file?X-Amz-Signature=abc&X-Amz-Expires=60&session=1`)) ===
+    `${base}/file?X-Amz-Signature=abc&X-Amz-Expires=60&session=1`,
+);
+const redirectedUrl = await navigate(`${base}/go`);
+check('queryCleaningTrackingRedirectCleaned', redirectedUrl === `${base}/page?keep=1#frag`, redirectedUrl);
+
+await send({ type: 'dinoblock:setSiteOverride', domain: '127.0.0.1', override: { queryCleaning: false } });
+check(
+  'queryCleaningSiteException',
+  (await navigate(`${base}/page?utm_source=news&keep=1&fbclid=abc#frag`)) ===
+    `${base}/page?utm_source=news&keep=1&fbclid=abc#frag`,
+);
+await send({ type: 'dinoblock:setSiteOverride', domain: '127.0.0.1', override: null });
+await send({ type: 'dinoblock:updateSettings', patch: { queryCleaning: { enabled: false } } });
+
+// 2b. Run the packaged scriptlet in Chromium with a stub window.open to verify real browser behavior.
+const scriptletPage = await context.newPage();
+await scriptletPage.goto(`${base}/page?scriptlet=1`, { waitUntil: 'domcontentloaded' });
+await scriptletPage.evaluate(() => {
+  window.__openCalls = [];
+  window.open = (url) => {
+    window.__openCalls.push(String(url));
+    return { stub: true };
+  };
+  const userButton = document.createElement('button');
+  userButton.id = 'user-open';
+  userButton.textContent = 'open';
+  userButton.addEventListener('click', () => {
+    window.__userOpenResult = window.open('https://example.com/user-popup', '_blank');
+  });
+  const adButton = document.createElement('button');
+  adButton.id = 'ad-open';
+  adButton.textContent = 'ad';
+  adButton.addEventListener('click', () => {
+    window.__adOpenResult = window.open('https://popads.net/active-popunder', '_blank');
+  });
+  document.body.append(userButton, adButton);
+});
+await scriptletPage.addScriptTag({ path: path.join(extensionPath, 'scriptlets-page.js') });
+// Wait until any transient activation from page startup has expired, so the unactivated test is real.
+await waitFor(async () => !(await scriptletPage.evaluate(() => navigator.userActivation?.isActive === true)), 8000, 250);
+const runtime = await scriptletPage.evaluate(() => {
+  const popunder = window.open('https://popads.net/popunder', '_blank');
+  const oauth = window.open('https://accounts.google.com/o/oauth2/auth', '_blank');
+  const payment = window.open('https://paypal.com/checkout', '_blank');
+  const blank = window.open('about:blank', '_blank');
+  const inactive = window.open('https://random.example/offer', '_blank');
+  return { popunder, oauth, payment, blank, inactive, calls: [...window.__openCalls] };
+});
+check(
+  'scriptletRuntimePopunderBlocked',
+  runtime.popunder === null && !runtime.calls.some((url) => url.includes('popads.net')),
+  JSON.stringify(runtime),
+);
+check(
+  'scriptletRuntimeOAuthPaymentBlankAllowed',
+  runtime.oauth?.stub === true &&
+    runtime.payment?.stub === true &&
+    runtime.blank?.stub === true &&
+    runtime.calls.some((url) => url.includes('accounts.google.com')) &&
+    runtime.calls.some((url) => url.includes('paypal.com')) &&
+    runtime.calls.some((url) => url === 'about:blank'),
+  JSON.stringify(runtime),
+);
+await scriptletPage.click('#user-open');
+await scriptletPage.click('#ad-open');
+const clicks = await scriptletPage.evaluate(() => ({
+  userResult: window.__userOpenResult,
+  adResult: window.__adOpenResult,
+  calls: [...window.__openCalls],
+}));
+check(
+  'scriptletRuntimeUserClickAllowedAdClickBlocked',
+  clicks.userResult?.stub === true &&
+    clicks.adResult === null &&
+    clicks.calls.includes('https://example.com/user-popup') &&
+    !clicks.calls.includes('https://popads.net/active-popunder'),
+  JSON.stringify(clicks),
+);
+await scriptletPage.close();
+
+// 3. Live GitHub Update Manager: badge, channels, popup notice, notes, and unpacked action.
+let liveUpdate = false;
+const initialUpdate = await waitFor(async () => {
+  const update = await readUpdate();
+  return update && update.status !== 'checking' && update.status !== 'idle' ? update : null;
+}, 30000);
+check('updateAutoCheckRuns', Boolean(initialUpdate), JSON.stringify(initialUpdate));
+if (initialUpdate && ['up_to_date', 'available'].includes(initialUpdate.status)) {
+  liveUpdate = true;
+  const stableCheck = await send({ type: 'dinoblock:checkUpdates', force: true });
+  const stableBadge = await readBadge();
+  check('updateStableChannelNoPrerelease', stableCheck.update?.status === 'up_to_date', JSON.stringify(stableCheck.update));
+  check('updateBadgeClearedWhenNoUpdate', stableBadge.text === '', JSON.stringify(stableBadge));
+
+  const channelResponse = await send({ type: 'dinoblock:updateSettings', patch: { updates: { channel: 'development' } } });
+  const devCheck = await send({ type: 'dinoblock:checkUpdates', force: true });
+  const update = devCheck.update;
+  const latest = update?.latest;
+  check('updateDevelopmentFindsPrerelease', channelResponse.ok && update?.status === 'available' && Boolean(latest), JSON.stringify(update));
+  const badge = await readBadge();
+  check('updateBadgeShownRed', badge.text === '!' && badge.color?.[0] === 217 && badge.color?.[1] === 48 && badge.color?.[2] === 37, JSON.stringify(badge));
+  check('updateBadgeTitleHasVersion', Boolean(latest && badge.title.includes(latest.version)), badge.title);
+  check(
+    'updateAssetIsOfficialAndVerifiedMetadata',
+    Boolean(latest?.asset?.url?.startsWith('https://github.com/kongd6798-hue/DinoBlock/releases/download/') && /^[a-f0-9]{64}$/.test(latest.asset.digest?.replace('sha256:', '') ?? '')),
+    JSON.stringify(latest?.asset ?? null),
+  );
+
+  if (latest) {
+    await send({ type: 'dinoblock:updateSettings', patch: { language: 'en' } });
+    await extPage.reload({ waitUntil: 'domcontentloaded' });
+    await wait(500);
+    const en = await extPage.evaluate(() => ({
+      hidden: document.getElementById('update-notice')?.classList.contains('hidden'),
+      title: document.querySelector('#update-notice .update-copy strong')?.textContent?.trim(),
+      line: document.getElementById('update-version-line')?.textContent ?? '',
+      buttons: [...document.querySelectorAll('#update-notice button')].map((button) => button.textContent?.trim()),
+    }));
+    check(
+      'updatePopupEnglishNotification',
+      en.hidden === false &&
+        en.title === 'New update available!' &&
+        en.line.includes(latest.version) &&
+        en.line.includes('0.0.1') &&
+        en.buttons.join('|') === 'Update|What\'s New|Later',
+      JSON.stringify(en),
+    );
+
+    await send({ type: 'dinoblock:updateSettings', patch: { language: 'it' } });
+    await extPage.reload({ waitUntil: 'domcontentloaded' });
+    await wait(500);
+    const it = await extPage.evaluate(() => ({
+      hidden: document.getElementById('update-notice')?.classList.contains('hidden'),
+      title: document.querySelector('#update-notice .update-copy strong')?.textContent?.trim(),
+      buttons: [...document.querySelectorAll('#update-notice button')].map((button) => button.textContent?.trim()),
+    }));
+    check(
+      'updatePopupItalianNotification',
+      it.hidden === false &&
+        it.title === 'Nuovo aggiornamento disponibile!' &&
+        it.buttons.join('|') === 'Aggiorna|Novità|Più tardi',
+      JSON.stringify(it),
+    );
+
+    await extPage.click('#update-whats-new');
+    const notes = await extPage.evaluate(() => ({
+      hidden: document.getElementById('update-notes')?.classList.contains('hidden'),
+      text: document.getElementById('update-notes-text')?.textContent?.trim() ?? '',
+    }));
+    check('updateReleaseNotesDisplayed', notes.hidden === false && notes.text.length > 20, JSON.stringify(notes));
+
+    const action = await send({ type: 'dinoblock:performUpdate' });
+    check(
+      'updateUnpackedActionOpensOfficialDownload',
+      action.ok === true &&
+        action.action === 'open-download' &&
+        action.url === latest.asset?.url &&
+        action.messageKey === 'popupUpdateUnpackedHelp',
+      JSON.stringify(action),
+    );
+
+    await wait(400);
+    for (const page of context.pages()) {
+      if (page !== extPage && page.url() === 'about:blank') await page.close().catch(() => undefined);
+    }
+    await extPage.reload({ waitUntil: 'domcontentloaded' });
+    await wait(600);
+    const pagesBefore = context.pages().length;
+    await extPage.click('#update-download');
+    await wait(500);
+    const ui = await extPage.evaluate(() => ({
+      messageHidden: document.getElementById('update-action-message')?.classList.contains('hidden'),
+      message: document.getElementById('update-action-message')?.textContent?.trim() ?? '',
+    }));
+    check(
+      'updateButtonShowsRealActionMessage',
+      ui.messageHidden === false && ui.message.length > 20 && context.pages().length >= pagesBefore,
+      JSON.stringify(ui),
+    );
+
+    await extPage.click('#update-later');
+    await wait(300);
+    const afterLater = await extPage.evaluate(() => document.getElementById('update-notice')?.classList.contains('hidden'));
+    const badgeAfterLater = await readBadge();
+    check('updateLaterHidesNoticeKeepsBadge', afterLater === true && badgeAfterLater.text === '!', JSON.stringify(badgeAfterLater));
+
+    const backStable = await send({ type: 'dinoblock:updateSettings', patch: { updates: { channel: 'stable' } } });
+    const backCheck = await send({ type: 'dinoblock:checkUpdates', force: true });
+    await wait(300);
+    const clearedBadge = await readBadge();
+    check(
+      'updateBadgeRemovedAfterChannelOrVersionResolved',
+      backStable.ok && backCheck.update?.status === 'up_to_date' && clearedBadge.text === '',
+      JSON.stringify({ state: backCheck.update?.status, badge: clearedBadge }),
+    );
+    const installed = await serviceWorker.evaluate(() => chrome.runtime.getManifest().version);
+    check('updateInstalledVersionVerified', installed === '0.0.1' && backCheck.update?.currentVersion === '0.0.1', installed);
+  }
+} else {
+  console.log('SKIP live update E2E: GitHub API did not return usable metadata. Unit tests still cover update logic.');
+}
+
+const optionsPage = await context.newPage();
+const optionErrors = [];
+optionsPage.on('pageerror', (error) => optionErrors.push(error.message));
+await optionsPage.goto(`chrome-extension://${extensionId}/options.html`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+await wait(800);
+const optionControls = await optionsPage.evaluate(() => ({
+  scriptlets: Boolean(document.getElementById('set-scriptlets-enabled')),
+  queryCleaning: Boolean(document.getElementById('set-query-cleaning')),
+  updateChannel: Boolean(document.getElementById('set-update-channel')),
+  updateAuto: Boolean(document.getElementById('set-update-auto')),
+  checkUpdates: Boolean(document.getElementById('check-updates')),
+  updateStatus: document.getElementById('update-check-status')?.textContent?.trim() ?? '',
+}));
+check(
+  'optionsNewControlsRender',
+  optionErrors.length === 0 &&
+    optionControls.scriptlets &&
+    optionControls.queryCleaning &&
+    optionControls.updateChannel &&
+    optionControls.updateAuto &&
+    optionControls.checkUpdates &&
+    optionControls.updateStatus.length > 0,
+  JSON.stringify({ optionControls, optionErrors }),
+);
+await optionsPage.close();
+
+results.liveUpdateExecuted = liveUpdate;
+await context.close();
+server.close();
+await rm(tempRoot, { recursive: true, force: true });
+
+console.log('DinoBlock matrix results:', JSON.stringify(results, null, 2));
+if (failures.length > 0) {
+  console.error('DinoBlock matrix failures:', JSON.stringify(failures, null, 2));
+  process.exit(1);
+}

@@ -4,7 +4,7 @@ DinoBlock | Ad & Privacy Protection
 
 Block Ads. Protect Privacy. Browse Freely.
 
-DinoBlock is a privacy-focused Manifest V3 browser extension for Google Chrome. It blocks advertisements, trackers, cookie annoyances, and distracting page elements using local filtering.
+DinoBlock is a privacy-focused Manifest V3 browser extension for Google Chrome. It blocks advertisements, trackers, cookie annoyances, and distracting page elements using local filtering. Version 1.4.0 adds optional tracking-parameter cleaning, popup guard scriptlets for five ad-monetized shorteners, and a GitHub Update Manager.
 
 DinoBlock is an independent project in the DinoLinux project family. DinoLinux is not required to use DinoBlock.
 
@@ -31,6 +31,9 @@ Part of the DinoLinux Project Family
 - English and Italian interface
 - Optional experimental fingerprinting protection for canvas and audio readbacks (off by default)
 - Optional user-controlled Global Privacy Control signal (off by default)
+- Optional tracking query-parameter cleaning (off by default) with a reviewed 31-parameter allowlist and per-site exceptions
+- Popup guard scriptlet for `exe.io`, `shrinkme.io`, `shrinkearn.com`, `shorturl.at`, and `clk.sh` (on by default, with global and per-site opt-out)
+- GitHub Update Manager with stable and development channels, release notes, a toolbar badge, and official release-asset downloads
 
 ## Build
 
@@ -73,6 +76,18 @@ Other fingerprinting surfaces were evaluated and are not changed. Canvas `toData
 - **Block consent manager scripts** is off by default. It can hide a consent banner and prevent a site from showing its own choices. It does not give consent.
 - **Global Privacy Control** is off by default. When enabled, DinoBlock sets `navigator.globalPrivacyControl` to true and adds a dynamic `Sec-GPC: 1` HTTP request header rule. Chrome needs optional HTTPS host access for header changes and prompts for it when the setting is enabled. Without that permission, only the JavaScript signal applies. Dedicated Worker globals are not patched. This is a user preference, not automatic legal compliance.
 
+## Tracking query-parameter cleaning
+
+Tracking query-parameter cleaning is off by default. Enable it under Privacy controls or Website controls. When enabled, Chrome asks for optional HTTP and HTTPS host access so declarativeNetRequest redirect rules can work. DinoBlock removes only parameters from a reviewed allowlist of 31 tracking parameters, including `utm_*`, `fbclid`, `gclid`, `msclkid`, `mc_eid`, `igshid`, and `yclid`. It keeps unrelated parameters and URL fragments, and it does not remove login, OAuth, checkout, search, signed URL, or affiliate parameters. Site exceptions and paused sites keep their original URLs.
+
+## Popup guard scriptlet
+
+The popup guard is on by default for `exe.io`, `shrinkme.io`, `shrinkearn.com`, `shorturl.at`, and `clk.sh` over HTTPS only. It wraps `window.open` and blocks known ad hosts and cross-site popups without a user click. It preserves user-clicked links, same-site links, `about:blank`, non-HTTP(S) URLs, and allowlisted login, OAuth, and payment hosts. Disable it globally in Privacy controls or per site in Website controls. It never patches timers.
+
+## Update Manager
+
+DinoBlock checks the official GitHub Releases API for `kongd6798-hue/DinoBlock` at startup and every 24 hours. The default stable channel accepts only stable releases; the development channel also accepts pre-releases. When a newer version exists, the toolbar icon shows a red `!` badge and the popup shows the version, release notes, and Update, What's New, and Later buttons. Official HTTPS GitHub asset URLs are validated before use. For an unpacked install, Update opens the official release asset and explains the manual update; for a managed install, DinoBlock requests Chrome's update check. DinoBlock never claims that an update completed unless Chrome reports it.
+
 ## Browser-level privacy settings
 
 DinoBlock cannot change Chrome's Privacy Sandbox settings through supported extension APIs.
@@ -86,16 +101,31 @@ DinoBlock cannot change Chrome's Privacy Sandbox settings through supported exte
 - JW Player library host `ssl.p.jwpcdn.com` is not blocked because it also serves the player itself.
 - Not every Adblock Plus rule is compatible with declarativeNetRequest.
 - Cookie rejection depends on a visible reject control. Cross-origin consent iframes and closed shadow roots cannot be inspected.
-- Affiliate hosts are blocked for subresources only, so product-link navigation is preserved. DinoBlock does not remove affiliate query parameters.
+- Affiliate hosts are blocked for subresources only, so product-link navigation is preserved. Query cleaning does not remove affiliate query parameters.
 - Device telemetry scores describe endpoints used by phones and other devices. DinoBlock can only block browser requests to those endpoints.
 - DNS benchmark results may reflect a DNS filter instead of, or in addition to, this extension.
 - First-party analytics and first-party application paths are not blocked globally. Path rules apply to third-party requests only, except for the generic `ads.js` and `pagead.js` script-name rules.
 - Generic script-name rules can affect a site that uses those exact script names for non-advertising code. Disable ad blocking or add a site exception on that site if needed.
-- The optional fingerprinting setting covers canvas and audio readbacks only. It is not a complete anti-fingerprinting solution.
+- The optional fingerprinting setting covers canvas and audio readbacks only. It is not a complete anti-fingerprinting solution. In the EFF Cover Your Tracks test, enabling fingerprinting plus GPC made the tested Chromium fingerprint more unique (18.26 bits, unique) than the baseline (16.67 bits, nearly unique), so the optional setting is not presented as a uniqueness fix.
+- Tracking query-parameter cleaning removes only allowlisted tracking parameters. It does not strip every possible identifier, and it needs optional HTTP and HTTPS host access to apply redirects.
+- Popup scriptlet protection covers five shortener hosts and only `window.open`; it is not a general popup blocker or malware sandbox.
+- The Update Manager needs `api.github.com` access. If GitHub is unreachable or rate-limited, the extension keeps its last verified state and reports the error. Unpacked extensions cannot install updates automatically, so the user must download the official asset and reload the extension.
 
 ## Benchmark results
 
-Measured in Playwright Chromium 161 (`HeadlessChrome/161.0.0.0`) with DinoBlock 1.3.0. These are local automation observations, not a promise of future results. Branded Google Chrome unpacked-extension testing was not used.
+Measured in Playwright Chromium 161 (`HeadlessChrome/161.0.0.0`). Results below are local automation observations, not a promise of future results. Branded Google Chrome unpacked-extension testing was not used. The Super Adblock Test, AdBlockBench, TurtleCute, and Maurizio Fonte numbers were measured with DinoBlock 1.3.0 and were not re-measured in 1.4.0. EFF Cover Your Tracks and AdBlock Tester were measured with DinoBlock 1.4.0.
+
+### EFF Cover Your Tracks (DinoBlock 1.4.0)
+
+- Default DinoBlock in Playwright Chromium 161: Blocking tracking ads? Yes. Blocking invisible trackers? Yes. Tested fingerprint: nearly unique, 16.26 bits.
+- Baseline without the extension: Blocking tracking ads? No. Blocking invisible trackers? No. Tested fingerprint: nearly unique, 16.67 bits.
+- With optional fingerprinting protection and Global Privacy Control enabled (before the EFF simulator host rules were added): tracking ads No, invisible trackers No, tested fingerprint unique, 18.26 bits. This feature is not claimed to reduce fingerprint uniqueness.
+
+### AdBlock Tester (DinoBlock 1.4.0)
+
+- Measured score: 87/100, up from the user-reported 70/100 baseline.
+- GIF/static, Bugsnag, and Sentry checks pass. Flash file loading still fails and is obsolete; it is not pursued.
+
 
 ### Super Adblock Test
 
