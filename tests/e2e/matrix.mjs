@@ -238,8 +238,41 @@ await scriptletPage.close();
 
 // 2c. Synthetic YouTube page: verify the packaged content script handles ads and restores playback.
 const ytPage = await context.newPage();
-await context.route('https://www.youtube.com/**', (route) =>
-  route.fulfill({
+const ytPlayerRequests = [];
+await context.route('https://www.youtube.com/**', async (route) => {
+  const request = route.request();
+  const url = request.url();
+  if (url.includes('/youtubei/v1/player')) {
+    ytPlayerRequests.push({ url, body: request.postData() ?? '' });
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json; charset=utf-8',
+      body: JSON.stringify({
+        adPlacements: [{ adPlacementRenderer: { id: 'ad-1' } }],
+        playerAds: [{ playerLegacyDesktopWatchAdsRenderer: {} }],
+        adSlots: [{ adSlotRenderer: {} }],
+        adBreakHeartbeatParams: 'heartbeat',
+        videoDetails: { videoId: 'dinoblock-test', title: 'keep me' },
+        streamingData: { ok: true },
+      }),
+    });
+    return;
+  }
+  const pruneScript = url.includes('prune=1')
+    ? `<script>
+        window.ytInitialPlayerResponse = {
+          adPlacements: [{ id: 'ad' }],
+          playerAds: [{ id: 'ad' }],
+          adSlots: [{ id: 'ad' }],
+          adBreakHeartbeatParams: 'heartbeat',
+          videoDetails: { videoId: 'dinoblock-test' },
+          streamingData: { ok: true },
+        };
+        window.__pruneParsed = JSON.parse('{"adPlacements":[{"id":"ad"}],"playerAds":[{"id":"ad"}],"adSlots":[{"id":"ad"}],"adBreakHeartbeatParams":"heartbeat","videoDetails":{"videoId":"dinoblock-test"}}');
+        window.__pruneStringified = JSON.stringify({ context: { client: { clientName: 'WEB' } }, playbackContext: { contentPlaybackContext: { html5Preference: 'HTML5_PREF_WANTS' } } });
+      </script>`
+    : '';
+  await route.fulfill({
     status: 200,
     contentType: 'text/html; charset=utf-8',
     body: `<!doctype html><title>YouTube test</title>
@@ -248,14 +281,15 @@ await context.route('https://www.youtube.com/**', (route) =>
         <button class="ytp-skip-ad-button" type="button">Skip</button>
         <button class="ytp-ad-overlay-close-button" type="button">Close</button>
       </div>
+      ${pruneScript}
       <script>
         window.__skipClicks = 0;
         window.__overlayClicks = 0;
         document.querySelector('.ytp-skip-ad-button').addEventListener('click', () => { window.__skipClicks += 1; });
         document.querySelector('.ytp-ad-overlay-close-button').addEventListener('click', () => { window.__overlayClicks += 1; });
       </script>`,
-  }),
-);
+  });
+});
 await ytPage.goto('https://www.youtube.com/watch?v=dinoblock-test', { waitUntil: 'domcontentloaded', timeout: 20000 });
 await wait(700);
 await ytPage.evaluate(() => document.getElementById('movie_player')?.classList.add('ad-showing'));
@@ -267,10 +301,11 @@ const ytAd = await ytPage.evaluate(() => ({
   overlayClicks: window.__overlayClicks ?? 0,
 }));
 check(
-  'youtubeAdAcceleratedMutedAndButtonsClicked',
-  ytAd.rate >= 8 && ytAd.muted === true && ytAd.skipClicks >= 1 && ytAd.overlayClicks >= 1,
+  'youtubeAdButtonsClickedWithoutChangingPlayback',
+  ytAd.rate === 1 && ytAd.muted === false && ytAd.skipClicks >= 1 && ytAd.overlayClicks >= 1,
   JSON.stringify(ytAd),
 );
+check('youtubeAdDoesNotSpeedUpOrMute', ytAd.rate === 1 && ytAd.muted === false, JSON.stringify(ytAd));
 await ytPage.evaluate(() => document.getElementById('movie_player')?.classList.remove('ad-showing'));
 await wait(900);
 const ytAfter = await ytPage.evaluate(() => ({
@@ -279,6 +314,74 @@ const ytAfter = await ytPage.evaluate(() => ({
 }));
 check('youtubePlaybackRestoredAfterAd', ytAfter.rate === 1 && ytAfter.muted === false, JSON.stringify(ytAfter));
 await ytPage.close();
+
+// 2d. Packaged MAIN-world YouTube script: ad metadata is removed at the source.
+const ytPrunePage = await context.newPage();
+await ytPrunePage.goto('https://www.youtube.com/watch?v=dinoblock-prune&prune=1', {
+  waitUntil: 'domcontentloaded',
+  timeout: 20000,
+});
+await wait(400);
+const pruneState = await ytPrunePage.evaluate(async () => {
+  const hasAds = (obj) =>
+    Boolean(obj) && typeof obj === 'object' &&
+    ('adPlacements' in obj || 'playerAds' in obj || 'adSlots' in obj || 'adBreakHeartbeatParams' in obj);
+  const initial = window.ytInitialPlayerResponse;
+  const parsed = window.__pruneParsed;
+  const stringified = window.__pruneStringified;
+  const body = JSON.stringify({
+    context: { client: { clientName: 'WEB' } },
+    playbackContext: { contentPlaybackContext: { html5Preference: 'HTML5_PREF_WANTS' } },
+  });
+  const response = await fetch('/youtubei/v1/player?prune=1', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body,
+  });
+  const fetched = await response.json();
+  const xhr = await new Promise((resolve) => {
+    const req = new XMLHttpRequest();
+    req.open('POST', '/youtubei/v1/player?xhr=1');
+    req.setRequestHeader('content-type', 'application/json');
+    req.onload = () => resolve({ text: req.responseText });
+    req.send(body);
+  });
+  let stringifiedFlag = false;
+  try {
+    stringifiedFlag = JSON.parse(stringified).playbackContext.contentPlaybackContext.isInlinePlaybackNoAd === true;
+  } catch {
+    stringifiedFlag = false;
+  }
+  return {
+    initialAdFree: Boolean(initial && !hasAds(initial) && initial.videoDetails?.videoId === 'dinoblock-test' && initial.streamingData?.ok === true),
+    parsedAdFree: Boolean(parsed && !hasAds(parsed) && parsed.videoDetails?.videoId === 'dinoblock-test'),
+    fetchedAdFree: Boolean(fetched && !hasAds(fetched) && fetched.videoDetails?.videoId === 'dinoblock-test'),
+    xhrTextAdFree: Boolean(
+      xhr.text &&
+        !xhr.text.includes('adPlacements') &&
+        !xhr.text.includes('playerAds') &&
+        !xhr.text.includes('adSlots') &&
+        xhr.text.includes('videoDetails'),
+    ),
+    stringifiedHasFlag: typeof stringified === 'string' && stringified.includes('"isInlinePlaybackNoAd":true') && stringifiedFlag,
+  };
+});
+const postedBodies = ytPlayerRequests.map((entry) => entry.body).filter((body) => body.includes('contentPlaybackContext'));
+check(
+  'youtubePagePrunesAdMetadataAtSource',
+  pruneState.initialAdFree &&
+    pruneState.parsedAdFree &&
+    pruneState.fetchedAdFree &&
+    pruneState.xhrTextAdFree &&
+    pruneState.stringifiedHasFlag,
+  JSON.stringify(pruneState),
+);
+check(
+  'youtubeInlinePlayerRequestsMarkedNoAd',
+  postedBodies.length >= 2 && postedBodies.every((body) => body.includes('"isInlinePlaybackNoAd":true')),
+  JSON.stringify(postedBodies),
+);
+await ytPrunePage.close();
 await context.unroute('https://www.youtube.com/**');
 
 // 3. Live GitHub Update Manager: badge, channels, popup notice, notes, and unpacked action.

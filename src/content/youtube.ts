@@ -1,5 +1,3 @@
-export const YOUTUBE_AD_PLAYBACK_RATE = 16;
-
 export function isYouTubeAdShowing(classList: { contains: (token: string) => boolean }): boolean {
   return classList.contains('ad-showing') || classList.contains('ad-interrupting');
 }
@@ -26,7 +24,8 @@ const OVERLAY_CLOSE_SELECTORS = [
  * YouTube ad handling:
  * - hide ad-specific slots and overlays (through the cosmetic engine),
  * - click YouTube's real "Skip Ad" and overlay close buttons when shown,
- * - speed up and mute only while the player reports an ad, then restore playback,
+ * - never change the video playback rate or mute state, so a late ad never
+ *   leaves normal playback stuck,
  * - never seek the video, reload the page, replace the player, or block googlevideo.com.
  */
 export class YouTubeManager {
@@ -37,11 +36,8 @@ export class YouTubeManager {
   private documentObserver: MutationObserver | null = null;
   private timer: number | null = null;
   private clickedThisAd = false;
-  private wasAdShowing = false;
   private lastSkipClick = 0;
   private lastOverlayClick = 0;
-  private originalPlaybackRate: number | null = null;
-  private originalMuted: boolean | null = null;
   private started = false;
 
   constructor(private readonly onSkip: () => void) {}
@@ -50,10 +46,8 @@ export class YouTubeManager {
     if (this.started) return;
     this.started = true;
     const onNavigate = () => {
-      this.restoreAdPlayback();
       this.player = null;
       this.clickedThisAd = false;
-      this.wasAdShowing = false;
       this.lastSkipClick = 0;
       this.lastOverlayClick = 0;
       this.attach();
@@ -72,14 +66,12 @@ export class YouTubeManager {
     this.active = active;
     this.autoSkip = autoSkip;
     if (!active) {
-      this.restoreAdPlayback();
       this.playerObserver?.disconnect();
       this.documentObserver?.disconnect();
       this.playerObserver = null;
       this.documentObserver = null;
       this.player = null;
       this.clickedThisAd = false;
-      this.wasAdShowing = false;
       this.lastSkipClick = 0;
       this.lastOverlayClick = 0;
       return;
@@ -92,10 +84,8 @@ export class YouTubeManager {
     if (!this.active || !document.documentElement) return;
     const found = document.querySelector('#movie_player, .html5-video-player');
     if (found && found !== this.player) {
-      this.restoreAdPlayback();
       this.player = found;
       this.clickedThisAd = false;
-      this.wasAdShowing = false;
       this.lastSkipClick = 0;
       this.lastOverlayClick = 0;
       this.playerObserver?.disconnect();
@@ -147,49 +137,6 @@ export class YouTubeManager {
     return null;
   }
 
-  private accelerateAdPlayback(): void {
-    if (!this.player) return;
-    const video = this.player.querySelector('video.html5-main-video, video') as HTMLVideoElement | null;
-    if (!video) return;
-    if (this.originalPlaybackRate === null) {
-      this.originalPlaybackRate =
-        Number.isFinite(video.playbackRate) && video.playbackRate > 0 ? video.playbackRate : 1;
-    }
-    if (this.originalMuted === null) this.originalMuted = video.muted;
-    try {
-      if (video.playbackRate < YOUTUBE_AD_PLAYBACK_RATE) video.playbackRate = YOUTUBE_AD_PLAYBACK_RATE;
-    } catch {
-      // Ignore media element rate errors.
-    }
-    try {
-      video.muted = true;
-    } catch {
-      // Ignore media element mute errors.
-    }
-  }
-
-  private restoreAdPlayback(): void {
-    const video = this.player?.querySelector('video.html5-main-video, video') as HTMLVideoElement | null;
-    if (video) {
-      if (this.originalPlaybackRate !== null) {
-        try {
-          video.playbackRate = this.originalPlaybackRate;
-        } catch {
-          // Ignore media element rate errors.
-        }
-      }
-      if (this.originalMuted !== null) {
-        try {
-          video.muted = this.originalMuted;
-        } catch {
-          // Ignore media element mute errors.
-        }
-      }
-    }
-    this.originalPlaybackRate = null;
-    this.originalMuted = null;
-  }
-
   private check(): void {
     if (!this.active) return;
     const current = document.querySelector('#movie_player, .html5-video-player');
@@ -202,21 +149,12 @@ export class YouTubeManager {
 
     const adShowing = isYouTubeAdShowing(this.player.classList);
     if (!adShowing) {
-      if (this.wasAdShowing) this.restoreAdPlayback();
-      this.wasAdShowing = false;
       this.clickedThisAd = false;
       this.lastSkipClick = 0;
       this.lastOverlayClick = 0;
       return;
     }
-    this.wasAdShowing = true;
-    if (!this.autoSkip) {
-      this.restoreAdPlayback();
-      return;
-    }
-
-    // Shorten ads that have no Skip button yet. Normal videos keep their own rate and mute state.
-    this.accelerateAdPlayback();
+    if (!this.autoSkip) return;
 
     const now = Date.now();
     if (now - this.lastOverlayClick >= 1000) {

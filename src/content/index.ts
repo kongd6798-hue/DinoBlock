@@ -64,7 +64,12 @@ async function main(): Promise<void> {
   const isYouTube = isYouTubeHost(host);
 
   cosmetic.start();
-  if (isYouTube) youtube.start();
+  if (isYouTube) {
+    youtube.start();
+    window.addEventListener('dinoblock:youtube-blocked', () => {
+      batcher.add({ ads: 1, youtube: 1, cosmetic: 0 });
+    });
+  }
 
   let currentSettings: Settings | null = null;
 
@@ -75,7 +80,11 @@ async function main(): Promise<void> {
     cookies.update(state.cookieMode);
     applyFingerprintProtection(state.fingerprinting);
     applyGpcPreference(state.gpc);
-    if (isYouTube) youtube.update(state.youtube, state.youtubeSkip);
+    if (isYouTube) {
+      const root = document.documentElement;
+      if (root) root.dataset.dinoblockYoutube = state.youtubeBlockRequests ? '1' : '0';
+      youtube.update(state.youtube, state.youtubeSkip);
+    }
   };
 
   const initial = await loadSettings();

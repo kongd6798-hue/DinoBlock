@@ -10,6 +10,7 @@ export interface EffectiveState {
   adsPopups: boolean;
   adsSponsored: boolean;
   youtube: boolean;
+  youtubeBlockRequests: boolean;
   youtubeHide: boolean;
   youtubeSkip: boolean;
   cookieMode: CookieMode;
@@ -55,6 +56,7 @@ export function computeEffective(settings: Settings, host: string): EffectiveSta
     adsPopups: ads && settings.ads.categories.popups,
     adsSponsored: ads && settings.ads.categories.sponsored,
     youtube,
+    youtubeBlockRequests: youtube && settings.youtube.blockAdRequests,
     youtubeHide: youtube && settings.youtube.hideAdSlots,
     youtubeSkip: youtube && settings.youtube.autoSkip,
     cookieMode,

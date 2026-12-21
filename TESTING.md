@@ -31,6 +31,7 @@ Unit tests cover:
 - Popup guard: ad-host and unactivated cross-site blocking, preservation of normal popups, login/OAuth/payment allowlists, same-site links, and restoration of the original `window.open`.
 - Scriptlet registration matches: exact HTTPS apex and `www` hosts, global opt-out, and per-site opt-out.
 - YouTube helpers, additional ad selectors, and the new YouTube ad endpoint/network rules, including checks that googlevideo.com and s.youtube.com stay unblocked.
+- YouTube page script helpers: ad metadata pruning on root responses, player-response wrappers, prefetch data, and Shorts ad entries; normal video data stays; `isInlinePlaybackNoAd` is added only to valid player request bodies; endpoint matchers ignore playback stats and non-player endpoints.
 
 ## End-to-end tests
 
@@ -57,7 +58,8 @@ The test uses a temporary browser profile. It does not change the normal browser
 - Scriptlet runtime in Chromium: the packaged script blocks ad-host popunders, allows allowlisted OAuth/payment hosts, `about:blank`, and user-clicked external popups, and blocks ad-host clicks. Unactivated cross-site blocking is covered by unit tests because headless Chromium reports transient user activation as active.
 - Query cleaning: 62 dynamic redirect rules, tracking parameters on direct navigation and on a 302 redirect are removed, unrelated parameters and fragments stay, normal links, search queries, login redirects, affiliate product links, and signed URLs stay unchanged, and a `127.0.0.1` site exception preserves original URLs.
 - Live Update Manager against the GitHub Releases API: startup check, stable channel ignoring pre-releases, badge clearing with no update, development channel finding the `v1.3.0` pre-release, red `!` badge and version title, official asset and SHA-256 metadata, English and Italian popup notices with dynamic version, release notes display, unpacked Update action returning the official asset URL and manual-update message, UI action message, Later hiding the notice while keeping the badge, switching back to stable clearing the badge, and installed-version verification.
-- Synthetic YouTube page served on `https://www.youtube.com/watch` with a fake player: adding `ad-showing` makes the packaged content script speed up and mute the ad, click the Skip and overlay close buttons, and removing the ad state restores playback rate and mute state.
+ - Synthetic YouTube page served on `https://www.youtube.com/watch` with a fake player: adding `ad-showing` makes the packaged content script click the Skip and overlay close buttons while playback rate and mute state stay unchanged.
+- Packaged `youtube-page.js` on that page: `ytInitialPlayerResponse`, `JSON.parse`, a fetch response, and an XHR `responseText` lose ad metadata but keep `videoDetails`; outgoing fetch and XHR player request bodies contain `"isInlinePlaybackNoAd":true`.
 - Options page renders the new scriptlet, query-cleaning, and update controls without page errors.
 
 If GitHub is unreachable, the live update section is skipped and the script prints a skip message; unit tests still cover update offline and rate-limit logic.
@@ -155,14 +157,21 @@ These checks confirm page loading and absence of page-level script errors. They 
 
 ## YouTube playback check
 
-DinoBlock 1.4.0 adds mute-and-speed ad handling and more YouTube rules and selectors. The automated matrix tests this on a synthetic YouTube player page; a live playback check was not repeated after the change. The earlier live check with DinoBlock 1.3.0 on `https://www.youtube.com/watch?v=jNQXAC9IVRw` showed:
+DinoBlock 1.5.0 adds a packaged MAIN-world script that removes YouTube ad metadata from player responses and marks outgoing player requests as ad-free, and removes ad speed-up and mute so a late ad cannot stall playback. The automated matrix tests this on a synthetic YouTube player page.
+
+Live checks in branded Google Chrome 159 (headed window, unpacked `dist/` loaded with CDP `Extensions.loadUnpacked`, temporary profile) on `https://www.youtube.com/watch?v=aircAruvnKk`:
+
+- Without the extension: two real pre-roll video ads played (Dash, then President), with `adPlacements: 3`, `playerAds: 1`, `adSlots: 5`, then the video played.
+- With `dist/`: `adPlacements`, `playerAds`, and `adSlots` were absent, no `ad-showing` samples, overlays, or Skip buttons appeared, and the real video played from the start with playback rate 1 and no mute.
+- With `dist/` the player sometimes requested invalid stream URLs with bogus `expire` values (for example `3774820997`) that returned HTTP 403 or failed DNS, then fell back to a valid URL after about 3 to 6 seconds. Isolated runs showed the trigger is the `isInlinePlaybackNoAd` request flag: with the flag present, 3 of 3 active-window runs showed invalid URLs; without the flag (metadata pruning only) 0 of 7 runs did; without the extension 0 of 8 did. One earlier run stayed on the spinner for about 20 seconds, and one run showed "Si è verificato un problema. Aggiorna o riprova più tardi." after about 2 seconds. uBlock Origin's Quick Fixes list contains a rule that blocks these out-of-range `expire` requests. Until DinoBlock handles this, reload the page if YouTube shows that error.
+
+Earlier live check with DinoBlock 1.3.0 on `https://www.youtube.com/watch?v=jNQXAC9IVRw` showed:
 
 - Video loaded, `readyState` 4, duration 19.02 seconds, no media or page errors.
 - Playback advanced to about 1.7 seconds with the extension loaded and about 2.7 seconds without the extension in the same headless setup. The headless player paused in both cases.
 - No ad overlay was shown.
-- The YouTube module was not modified in this release.
 
-This was one short video check. Seeking, fullscreen, subtitles, playlists, Shorts, and repeated ad scenarios were not exhaustively re-tested.
+These were short video checks. Seeking, fullscreen, subtitles, playlists, Shorts, mid-roll ads, and repeated ad scenarios were not exhaustively re-tested.
 
 ## Browser observations
 

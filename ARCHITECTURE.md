@@ -8,6 +8,8 @@ DinoBlock uses a Manifest V3 service worker, content scripts, declarativeNetRequ
 - `filtering`: rule parsing, DNR rule building (domain, path, regex, GPC header, and query-cleaning redirect entries), and selectors.
 - `content`: cosmetic, cookie, YouTube, optional fingerprinting protection, and event batching.
 - `content/scriptlets-page.ts`: MAIN-world popup guard for the five opted-in shortener hosts. It wraps `window.open` and delegates allowed calls to the original function.
+- `content/youtube-page.ts`: MAIN-world YouTube script loaded at `document_start` through the manifest. It prunes ad metadata from `ytInitialPlayerResponse`, `JSON.parse`, fetch/XHR InnerTube responses, removes Shorts ad entries, and adds `isInlinePlaybackNoAd` to outgoing player requests. The content script sets `data-dinoblock-youtube` on the root element from the "Block YouTube ad requests" setting, and counts real removals through a custom event.
+- `core/youtube-prune.ts`: pure pruning, request-flag, and endpoint-matching helpers used by the page script and unit tests.
 - `ui`: popup and options rendering, including the update notice and release notes.
 - `background`: state, filter sync, scriptlet registration sync, update checks and badge state, filters, and diagnostics.
 

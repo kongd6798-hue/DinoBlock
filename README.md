@@ -4,7 +4,7 @@ DinoBlock | Ad & Privacy Protection
 
 Block Ads. Protect Privacy. Browse Freely.
 
-DinoBlock is a privacy-focused Manifest V3 browser extension for Google Chrome. It blocks advertisements, trackers, cookie annoyances, and distracting page elements using local filtering. Version 1.4.0 adds optional tracking-parameter cleaning, popup guard scriptlets for five ad-monetized shorteners, and a GitHub Update Manager.
+DinoBlock is a privacy-focused Manifest V3 browser extension for Google Chrome. It blocks advertisements, trackers, cookie annoyances, and distracting page elements using local filtering. Version 1.5.0 strengthens YouTube ad blocking by removing ad metadata from player responses before playback and no longer speeds up or mutes ads. Version 1.4.0 added optional tracking-parameter cleaning, popup guard scriptlets for five ad-monetized shorteners, and a GitHub Update Manager.
 
 DinoBlock is an independent project in the DinoLinux project family. DinoLinux is not required to use DinoBlock.
 
@@ -21,7 +21,7 @@ Part of the DinoLinux Project Family
 - Targeted privacy rules for tracker domains and third-party analytics paths
 - Optional email marketing tracker filtering (on by default), live chat widget filtering, and consent manager script blocking (both off by default)
 - Precise script-path rules for ad scripts named `ads.js` and `pagead.js`
-- YouTube ad slot hiding, skip-button automation, and mute-and-speed handling for ads
+ - YouTube ad metadata removal from player responses, ad slot hiding, and skip-button automation
 - Automatic cookie-consent rejection where a clear reject option exists
 - Distraction blocking for newsletters, popups, social widgets, and promo overlays
 - Per-site exceptions, including a separate exception for optional fingerprinting protection
@@ -97,7 +97,7 @@ DinoBlock cannot change Chrome's Privacy Sandbox settings through supported exte
 
 ## Known limitations
 
-- YouTube advertising changes frequently. DinoBlock does not promise complete YouTube ad blocking and leaves `s.youtube.com` and `redirector.googlevideo.com` unblocked to avoid affecting watch behavior. While an ad plays, DinoBlock clicks skip or close buttons and speeds up and mutes the ad; it never seeks the video and restores normal playback when the ad ends.
+- YouTube advertising changes frequently. DinoBlock does not promise complete YouTube ad blocking and leaves `s.youtube.com` and `redirector.googlevideo.com` unblocked to avoid affecting watch behavior. DinoBlock removes ad metadata from player responses and marks player requests as ad-free to stop ads from being scheduled. If an ad still plays, DinoBlock clicks the skip or close button when it appears; it never changes the playback speed, seeks the video, or reloads the player.
 - JW Player library host `ssl.p.jwpcdn.com` is not blocked because it also serves the player itself.
 - Not every Adblock Plus rule is compatible with declarativeNetRequest.
 - Cookie rejection depends on a visible reject control. Cross-origin consent iframes and closed shadow roots cannot be inspected.

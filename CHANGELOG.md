@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.0
+
+Stronger YouTube ad blocking at the source and removal of ad speed-up and mute so a late ad cannot stall playback. No new network rules; bundled rules stay at 410.
+
+- Added a packaged MAIN-world YouTube script (`youtube-page.ts`) loaded at `document_start`. It removes ad metadata (`adPlacements`, `playerAds`, `adSlots`, `adBreakHeartbeatParams`) from `ytInitialPlayerResponse`, parsed JSON, and fetched or XHR InnerTube responses, removes Shorts ad entries, and adds `"isInlinePlaybackNoAd":true` to outgoing player requests. It is gated by the existing "Block YouTube ad requests" setting and never touches video streams or normal video data.
+- Added pure helpers in `core/youtube-prune.ts` and unit tests for ad-metadata pruning, player-response wrappers, prefetch data, Shorts ad entries, and request flagging. Extended the E2E matrix with a packaged `youtube-page.js` test and updated the synthetic YouTube ad checks.
+- Removed the YouTube ad speed-up and mute fallback. An ad that still appears is dismissed only with YouTube's own Skip Ad or overlay close button. DinoBlock never changes playback rate, mutes, seeks, reloads the player, or blocks `googlevideo.com` streams.
+- Updated options text, locales, documentation, README, FEATURES, TESTING, LIMITATIONS, and ARCHITECTURE.
+- Live checks in branded Google Chrome 159 (headed, unpacked `dist/`): a real two-part pre-roll ad played without the extension and did not start with the extension; no ad-showing samples, overlays, or Skip buttons appeared with the extension, and playback rate stayed 1. YouTube may react to the `isInlinePlaybackNoAd` request flag with fake buffering or invalid stream URLs (bogus `expire` values, HTTP 403); the player usually falls back to a valid URL in a few seconds, but playback can stall or show "Something went wrong" until reload.
+- Verified in Playwright Chromium 161: `npm run test:all` passes (typecheck, 48 unit tests, build, E2E matrix including synthetic YouTube ad and packaged `youtube-page.js` checks).
+
 ## 1.4.0
 
 Advanced privacy fixes, optional tracking-parameter cleaning, popup scriptlet protection, and a GitHub Update Manager. Bundled rules increased from 400 to 410.
