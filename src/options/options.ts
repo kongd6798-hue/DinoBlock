@@ -58,6 +58,8 @@ const SITE_FIELDS: Array<{ field: keyof SiteOverride; labelKey: string }> = [
   { field: 'fingerprinting', labelKey: 'adsSiteFingerprinting' },
   { field: 'scriptlets', labelKey: 'adsSiteScriptlets' },
   { field: 'queryCleaning', labelKey: 'adsSiteQueryCleaning' },
+  { field: 'detectionResistance', labelKey: 'adsSiteDetection' },
+  { field: 'referrer', labelKey: 'adsSiteReferrer' },
 ];
 
 let state: PopupState | null = null;
@@ -300,6 +302,8 @@ function renderPrivacy(): void {
   setChecked('set-privacy-consent', state.settings.privacy.consentManagers);
   setChecked('set-query-cleaning', state.settings.queryCleaning.enabled);
   setChecked('set-gpc-enabled', state.settings.gpc.enabled);
+  setChecked('set-detection-enabled', state.settings.detectionResistance.enabled);
+  setChecked('set-referrer-trim', state.settings.referrer.trimCrossSite);
 }
 
 function rulesetLabel(id: StaticRulesetId): string {
@@ -502,6 +506,23 @@ async function handleQueryCleaningToggle(checked: boolean): Promise<void> {
     }
   }
   await savePatch({ queryCleaning: { enabled: checked } });
+}
+
+async function handleReferrerTrimToggle(checked: boolean): Promise<void> {
+  if (checked) {
+    let granted = false;
+    try {
+      granted = await chrome.permissions.request({ origins: ['http://*/*', 'https://*/*'] });
+    } catch {
+      granted = false;
+    }
+    if (!granted) {
+      showToast(t('privacyReferrerTrimPermission'), 'error');
+      renderPrivacy();
+      return;
+    }
+  }
+  await savePatch({ referrer: { trimCrossSite: checked } });
 }
 
 async function checkUpdatesNow(): Promise<void> {
@@ -972,6 +993,10 @@ function bindStaticEvents(): void {
   );
   bindCheckbox('set-query-cleaning', (checked) => void handleQueryCleaningToggle(checked));
   bindCheckbox('set-gpc-enabled', (checked) => void handleGpcToggle(checked));
+  bindCheckbox('set-detection-enabled', (checked) =>
+    void savePatch({ detectionResistance: { enabled: checked } }),
+  );
+  bindCheckbox('set-referrer-trim', (checked) => void handleReferrerTrimToggle(checked));
   byId<HTMLButtonElement>('open-privacy-policy')?.addEventListener('click', () => {
     void chrome.tabs.create({ url: chrome.runtime.getURL('privacy.html') });
   });

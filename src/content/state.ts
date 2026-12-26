@@ -19,6 +19,8 @@ export interface EffectiveState {
   privacy: boolean;
   fingerprinting: boolean;
   gpc: boolean;
+  detectionResistance: boolean;
+  referrerTrim: boolean;
 }
 
 export function isYouTubeHost(host: string): boolean {
@@ -66,5 +68,10 @@ export function computeEffective(settings: Settings, host: string): EffectiveSta
     fingerprinting:
       siteEnabled && settings.fingerprinting.enabled && override?.fingerprinting !== false,
     gpc: siteEnabled && settings.gpc.enabled,
+    detectionResistance:
+      siteEnabled &&
+      settings.detectionResistance.enabled &&
+      override?.detectionResistance !== false,
+    referrerTrim: siteEnabled && settings.referrer.trimCrossSite && override?.referrer !== false,
   };
 }

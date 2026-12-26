@@ -208,6 +208,13 @@
   "privacyGpc": { "message": "Send Global Privacy Control signal" },
   "privacyGpcDesc": { "message": "Off by default. Sends the Sec-GPC HTTP header and sets navigator.globalPrivacyControl to true. Chrome asks for permission to change request headers. This is a user preference, not automatic legal compliance." },
   "privacyGpcPermission": { "message": "Global Privacy Control is on, but Chrome did not grant site access. The Sec-GPC HTTP header is not sent without that permission. The JavaScript signal still applies." },
+  "privacyDetection": { "message": "Adblock detection resistance" },
+  "privacyDetectionDesc": { "message": "Reports normal visible size and style for hidden bait elements that adblock-detection scripts probe. Ads stay hidden. It covers common bait checks only and does not promise adblock invisibility. Site exceptions can turn it off." },
+  "privacyReferrerTrim": { "message": "Trim cross-site referrer" },
+  "privacyReferrerTrimDesc": { "message": "Off by default. Removes the Referer header from third-party subresource requests, so other sites and embedded fonts, images, and scripts do not receive the page address. Page navigation keeps its Referer. Chrome asks for host access. Site exceptions can turn it off." },
+  "privacyReferrerTrimPermission": { "message": "Cross-site referrer trimming was not enabled because Chrome did not grant host access." },
+  "adsSiteDetection": { "message": "Detection resistance" },
+  "adsSiteReferrer": { "message": "Referrer trimming" },
 
   "filtersTitle": { "message": "Filter Lists" },
   "filtersDescription": { "message": "Bundled rules work offline. Optional subscriptions add more coverage and are disabled by default." },

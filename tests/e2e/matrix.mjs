@@ -36,10 +36,23 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const port = server.address().port;
 const base = `http://127.0.0.1:${port}`;
 
+const referrerHits = [];
+const referrerServer = http.createServer((req, res) => {
+  referrerHits.push({ url: req.url ?? '', referer: req.headers.referer ?? '' });
+  res.setHeader('Content-Type', 'image/gif');
+  res.end(Buffer.from('R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=', 'base64'));
+});
+await new Promise((resolve) => referrerServer.listen(0, '127.0.0.1', resolve));
+const referrerPort = referrerServer.address().port;
+
 const context = await chromium.launchPersistentContext('', {
   channel: 'chromium',
   headless: true,
-  args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
+  args: [
+    `--disable-extensions-except=${extensionPath}`,
+    `--load-extension=${extensionPath}`,
+    '--host-resolver-rules=MAP dinoblock.test 127.0.0.1',
+  ],
 });
 let serviceWorker = context.serviceWorkers()[0];
 if (!serviceWorker) serviceWorker = await context.waitForEvent('serviceworker', { timeout: 15000 });
@@ -169,6 +182,73 @@ check(
 );
 await send({ type: 'dinoblock:setSiteOverride', domain: '127.0.0.1', override: null });
 await send({ type: 'dinoblock:updateSettings', patch: { queryCleaning: { enabled: false } } });
+
+// 2a2. Optional cross-site referrer trimming: off keeps Referer, on removes it from third-party resources.
+async function referrerForImage(marker) {
+  const page = await context.newPage();
+  await page.goto(`http://dinoblock.test:${port}/page?referrerTest=${marker}`, {
+    waitUntil: 'domcontentloaded',
+    timeout: 20000,
+  });
+  await page.evaluate(
+    (src) =>
+      new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(true);
+        img.onerror = () => resolve(false);
+        img.src = src;
+        document.body.appendChild(img);
+        setTimeout(() => resolve(false), 2500);
+      }),
+    `http://127.0.0.1:${referrerPort}/pixel.gif?ref=${marker}`,
+  );
+  await wait(200);
+  await page.close();
+  const hit = [...referrerHits].reverse().find((entry) => entry.url.includes(`ref=${marker}`));
+  return hit ? hit.referer : null;
+}
+const referrerOff = await referrerForImage('off');
+check(
+  'referrerTrimOffKeepsReferer',
+  typeof referrerOff === 'string' && referrerOff.includes(`dinoblock.test:${port}`),
+  String(referrerOff),
+);
+const referrerEnable = await send({
+  type: 'dinoblock:updateSettings',
+  patch: { referrer: { trimCrossSite: true } },
+});
+const referrerRules = await serviceWorker.evaluate(() => chrome.declarativeNetRequest.getDynamicRules());
+const referrerRule = referrerRules.find((rule) => rule.id === 9100);
+check(
+  'referrerTrimRuleCreated',
+  Boolean(
+    referrerEnable.ok &&
+      referrerRule?.action?.type === 'modifyHeaders' &&
+      referrerRule.action.requestHeaders?.length === 1 &&
+      referrerRule.action.requestHeaders[0].header.toLowerCase() === 'referer' &&
+      referrerRule.action.requestHeaders[0].operation === 'remove' &&
+      referrerRule.condition?.domainType === 'thirdParty' &&
+      !referrerRule.condition?.resourceTypes?.includes('main_frame'),
+  ),
+  JSON.stringify(referrerRule ?? referrerEnable),
+);
+const referrerOn = await referrerForImage('on');
+check('referrerTrimRemovesThirdPartyReferer', referrerOn === '', String(referrerOn));
+await send({ type: 'dinoblock:setSiteOverride', domain: 'dinoblock.test', override: { referrer: false } });
+const referrerException = await referrerForImage('exception');
+check(
+  'referrerTrimSiteExceptionKeepsReferer',
+  typeof referrerException === 'string' && referrerException.includes(`dinoblock.test:${port}`),
+  String(referrerException),
+);
+await send({ type: 'dinoblock:setSiteOverride', domain: 'dinoblock.test', override: null });
+await send({ type: 'dinoblock:updateSettings', patch: { referrer: { trimCrossSite: false } } });
+const referrerRulesAfter = await serviceWorker.evaluate(() => chrome.declarativeNetRequest.getDynamicRules());
+check(
+  'referrerTrimRuleRemovedWhenOff',
+  !referrerRulesAfter.some((rule) => rule.id === 9100),
+  JSON.stringify(referrerRulesAfter.filter((rule) => rule.id === 9100)),
+);
 
 // 2b. Run the packaged scriptlet in Chromium with a stub window.open to verify real browser behavior.
 const scriptletPage = await context.newPage();
@@ -385,6 +465,63 @@ await ytPrunePage.close();
 await context.unroute('https://www.youtube.com/**');
 
 // 3. Live GitHub Update Manager: badge, channels, popup notice, notes, and unpacked action.
+// The test build reports version 0.0.1, so every real release is newer. Expected channel results
+// are derived from the current GitHub release list so this check stays valid after new releases.
+async function fetchExpectedReleases() {
+  try {
+    const response = await fetch(
+      'https://api.github.com/repos/kongd6798-hue/DinoBlock/releases?per_page=30',
+      { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'dinoblock-e2e' } },
+    );
+    if (!response.ok) return null;
+    const list = await response.json();
+    const parse = (tag) => {
+      const match = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(String(tag ?? ''));
+      if (!match) return null;
+      return {
+        tag: String(tag),
+        version: `${match[1]}.${match[2]}.${match[3]}${match[4] ? `-${match[4]}` : ''}`,
+        prerelease: match[4] !== undefined,
+        numbers: [Number(match[1]), Number(match[2]), Number(match[3])],
+        pre: match[4] ? match[4].split('.') : null,
+      };
+    };
+    const compare = (a, b) => {
+      for (let i = 0; i < 3; i += 1) {
+        if (a.numbers[i] !== b.numbers[i]) return a.numbers[i] - b.numbers[i];
+      }
+      if (!a.pre && !b.pre) return 0;
+      if (!a.pre) return 1;
+      if (!b.pre) return -1;
+      const length = Math.max(a.pre.length, b.pre.length);
+      for (let i = 0; i < length; i += 1) {
+        if (a.pre[i] === undefined) return -1;
+        if (b.pre[i] === undefined) return 1;
+        const left = /^\d+$/.test(a.pre[i]) ? Number(a.pre[i]) : a.pre[i];
+        const right = /^\d+$/.test(b.pre[i]) ? Number(b.pre[i]) : b.pre[i];
+        if (left === right) continue;
+        if (typeof left === 'number' && typeof right === 'number') return left - right;
+        return String(left).localeCompare(String(right));
+      }
+      return 0;
+    };
+    const valid = list
+      .filter((release) => release && !release.draft)
+      .map((release) => ({ ...release, parsed: parse(release.tag_name) }))
+      .filter((entry) => entry.parsed);
+    const stableList = valid
+      .filter((entry) => !entry.prerelease && !entry.parsed.prerelease)
+      .sort((a, b) => compare(b.parsed, a.parsed));
+    const developmentList = [...valid].sort((a, b) => compare(b.parsed, a.parsed));
+    return {
+      stable: stableList[0]?.parsed ?? null,
+      development: developmentList[0]?.parsed ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 let liveUpdate = false;
 const initialUpdate = await waitFor(async () => {
   const update = await readUpdate();
@@ -393,16 +530,47 @@ const initialUpdate = await waitFor(async () => {
 check('updateAutoCheckRuns', Boolean(initialUpdate), JSON.stringify(initialUpdate));
 if (initialUpdate && ['up_to_date', 'available'].includes(initialUpdate.status)) {
   liveUpdate = true;
+  const expected = await fetchExpectedReleases();
   const stableCheck = await send({ type: 'dinoblock:checkUpdates', force: true });
+  const stableUpdate = stableCheck.update;
+  const stableLatest = stableUpdate?.latest;
+  const stableExpectedStatus = expected?.stable
+    ? expected.stable.version === '0.0.1' ? 'up_to_date' : 'available'
+    : null;
+  check(
+    'updateStableChannelNoPrerelease',
+    Boolean(stableUpdate) &&
+      stableUpdate.channel === 'stable' &&
+      (stableExpectedStatus
+        ? stableUpdate.status === stableExpectedStatus &&
+          (stableUpdate.status !== 'available' ||
+            (stableLatest?.version === expected.stable.version && stableLatest?.prerelease === false))
+        : stableUpdate.status === 'up_to_date' ||
+          (Boolean(stableLatest) && stableLatest.prerelease === false)),
+    JSON.stringify({ expected: expected?.stable ?? null, update: stableUpdate }),
+  );
   const stableBadge = await readBadge();
-  check('updateStableChannelNoPrerelease', stableCheck.update?.status === 'up_to_date', JSON.stringify(stableCheck.update));
-  check('updateBadgeClearedWhenNoUpdate', stableBadge.text === '', JSON.stringify(stableBadge));
+  const stableAvailable = stableUpdate?.status === 'available';
+  check(
+    'updateBadgeMatchesAvailability',
+    stableAvailable
+      ? stableBadge.text === '!' && stableBadge.color?.[0] === 217 && stableBadge.color?.[1] === 48 && stableBadge.color?.[2] === 37
+      : stableBadge.text === '',
+    JSON.stringify({ stableAvailable, stableBadge }),
+  );
 
   const channelResponse = await send({ type: 'dinoblock:updateSettings', patch: { updates: { channel: 'development' } } });
   const devCheck = await send({ type: 'dinoblock:checkUpdates', force: true });
   const update = devCheck.update;
   const latest = update?.latest;
-  check('updateDevelopmentFindsPrerelease', channelResponse.ok && update?.status === 'available' && Boolean(latest), JSON.stringify(update));
+  const devMatches = expected?.development
+    ? update?.status === 'available' && latest?.version === expected.development.version
+    : update?.status === 'available' && Boolean(latest);
+  check(
+    'updateDevelopmentFindsNewerRelease',
+    channelResponse.ok && devMatches,
+    JSON.stringify({ expected: expected?.development ?? null, update }),
+  );
   const badge = await readBadge();
   check('updateBadgeShownRed', badge.text === '!' && badge.color?.[0] === 217 && badge.color?.[1] === 48 && badge.color?.[2] === 37, JSON.stringify(badge));
   check('updateBadgeTitleHasVersion', Boolean(latest && badge.title.includes(latest.version)), badge.title);
@@ -493,11 +661,15 @@ if (initialUpdate && ['up_to_date', 'available'].includes(initialUpdate.status))
     const backStable = await send({ type: 'dinoblock:updateSettings', patch: { updates: { channel: 'stable' } } });
     const backCheck = await send({ type: 'dinoblock:checkUpdates', force: true });
     await wait(300);
-    const clearedBadge = await readBadge();
+    const backBadge = await readBadge();
+    const backAvailable = backCheck.update?.status === 'available';
     check(
-      'updateBadgeRemovedAfterChannelOrVersionResolved',
-      backStable.ok && backCheck.update?.status === 'up_to_date' && clearedBadge.text === '',
-      JSON.stringify({ state: backCheck.update?.status, badge: clearedBadge }),
+      'updateBadgeTracksResolvedChannel',
+      backStable.ok &&
+        Boolean(backCheck.update) &&
+        (stableExpectedStatus ? backCheck.update.status === stableExpectedStatus : true) &&
+        (backAvailable ? backBadge.text === '!' : backBadge.text === ''),
+      JSON.stringify({ state: backCheck.update, badge: backBadge }),
     );
     const installed = await serviceWorker.evaluate(() => chrome.runtime.getManifest().version);
     check('updateInstalledVersionVerified', installed === '0.0.1' && backCheck.update?.currentVersion === '0.0.1', installed);
@@ -514,6 +686,8 @@ await wait(800);
 const optionControls = await optionsPage.evaluate(() => ({
   scriptlets: Boolean(document.getElementById('set-scriptlets-enabled')),
   queryCleaning: Boolean(document.getElementById('set-query-cleaning')),
+  detection: Boolean(document.getElementById('set-detection-enabled')),
+  referrerTrim: Boolean(document.getElementById('set-referrer-trim')),
   updateChannel: Boolean(document.getElementById('set-update-channel')),
   updateAuto: Boolean(document.getElementById('set-update-auto')),
   checkUpdates: Boolean(document.getElementById('check-updates')),
@@ -524,6 +698,8 @@ check(
   optionErrors.length === 0 &&
     optionControls.scriptlets &&
     optionControls.queryCleaning &&
+    optionControls.detection &&
+    optionControls.referrerTrim &&
     optionControls.updateChannel &&
     optionControls.updateAuto &&
     optionControls.checkUpdates &&
@@ -535,6 +711,7 @@ await optionsPage.close();
 results.liveUpdateExecuted = liveUpdate;
 await context.close();
 server.close();
+referrerServer.close();
 await rm(tempRoot, { recursive: true, force: true });
 
 console.log('DinoBlock matrix results:', JSON.stringify(results, null, 2));

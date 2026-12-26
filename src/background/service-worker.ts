@@ -144,6 +144,7 @@ function rulesHashFor(nextSettings: Settings, cache: Record<string, Subscription
     youtube: nextSettings.youtube,
     privacy: nextSettings.privacy,
     gpc: nextSettings.gpc,
+    referrer: nextSettings.referrer,
     siteOverrides: nextSettings.siteOverrides,
     customRules: nextSettings.customRules,
     subscriptions: nextSettings.subscriptions.map((s) => ({ id: s.id, enabled: s.enabled, category: s.category })),

@@ -32,6 +32,7 @@ Unit tests cover:
 - Scriptlet registration matches: exact HTTPS apex and `www` hosts, global opt-out, and per-site opt-out.
 - YouTube helpers, additional ad selectors, and the new YouTube ad endpoint/network rules, including checks that googlevideo.com and s.youtube.com stay unblocked.
 - YouTube page script helpers: ad metadata pruning on root responses, player-response wrappers, prefetch data, and Shorts ad entries; normal video data stays; `isInlinePlaybackNoAd` is added only to valid player request bodies; endpoint matchers ignore playback stats and non-player endpoints.
+- Detection resistance and referrer trimming: bait selector matching (known probes including `.ad-slot`, `.ad-unit`, `.adbox-300x250`, `.adbox-468x60`, `.ad300x250`, `.ad-widget`, `#ad7280`, and `#ad-placement`, normal elements, null and throwing matchers), default values, per-site exceptions, paused-site and master-switch behavior, the single third-party `Referer` removal rule and its exclusions, header-removal rule validation, and that the rule is absent when disabled.
 
 ## End-to-end tests
 
@@ -44,6 +45,8 @@ Unit tests cover:
 - Cosmetic hiding of initial and dynamically inserted ad containers.
 - Cookie banner reject-button handling, including a shadow-root consent button with a German reject label, and checks that the Accept button is not clicked.
 - Optional fingerprinting protection disabled by default and active after enabling.
+- Detection resistance: hidden `.ad-banner`, `.adsbox`, `.ad-slot`, and `.ad-unit` elements still have hiding CSS and the hidden marker, but with detection resistance on they report fake visible `display`, size, offset parent, client rects, and rectangles. With the setting off, a new page reports real `display: none` and zero height.
+- The E2E page uses a temporary host mapping for `dinoblock.test` so site exceptions can use a normal domain.
 - Canvas and audio readback changes are consistent across repeated calls when fingerprinting protection is enabled.
 - Global Privacy Control JavaScript signal stays off by default and becomes true after enabling.
 - A dynamic `modifyHeaders` rule for `Sec-GPC` is created when GPC is enabled.
@@ -57,10 +60,11 @@ The test uses a temporary browser profile. It does not change the normal browser
 - Scriptlet registration: packaged `scriptlets-page.js` in `MAIN` world at `document_start`, ten exact HTTPS matches, global opt-out, and per-site opt-out.
 - Scriptlet runtime in Chromium: the packaged script blocks ad-host popunders, allows allowlisted OAuth/payment hosts, `about:blank`, and user-clicked external popups, and blocks ad-host clicks. Unactivated cross-site blocking is covered by unit tests because headless Chromium reports transient user activation as active.
 - Query cleaning: 62 dynamic redirect rules, tracking parameters on direct navigation and on a 302 redirect are removed, unrelated parameters and fragments stay, normal links, search queries, login redirects, affiliate product links, and signed URLs stay unchanged, and a `127.0.0.1` site exception preserves original URLs.
-- Live Update Manager against the GitHub Releases API: startup check, stable channel ignoring pre-releases, badge clearing with no update, development channel finding the `v1.3.0` pre-release, red `!` badge and version title, official asset and SHA-256 metadata, English and Italian popup notices with dynamic version, release notes display, unpacked Update action returning the official asset URL and manual-update message, UI action message, Later hiding the notice while keeping the badge, switching back to stable clearing the badge, and installed-version verification.
+- Cross-site referrer trimming in Chromium: with the setting off the third-party image request keeps a `Referer`; with the setting on the dynamic rule 9100 exists (`modifyHeaders`, remove `Referer`, third-party subresources only), the third-party image request has no `Referer`, a `dinoblock.test` `referrer: false` site exception keeps it, and turning the setting off removes the rule.
+- Live Update Manager against the GitHub Releases API: startup check, stable channel ignoring pre-releases, badge matching channel availability, development channel finding the newest release, red `!` badge and version title, official asset and SHA-256 metadata, English and Italian popup notices with dynamic version, release notes display, unpacked Update action returning the official asset URL and manual-update message, UI action message, Later hiding the notice while keeping the badge, switching back to stable matching the stable channel state, and installed-version verification. Expected channel versions are derived from the current GitHub release list, so the check stays valid after newer releases are published.
  - Synthetic YouTube page served on `https://www.youtube.com/watch` with a fake player: adding `ad-showing` makes the packaged content script click the Skip and overlay close buttons while playback rate and mute state stay unchanged.
 - Packaged `youtube-page.js` on that page: `ytInitialPlayerResponse`, `JSON.parse`, a fetch response, and an XHR `responseText` lose ad metadata but keep `videoDetails`; outgoing fetch and XHR player request bodies contain `"isInlinePlaybackNoAd":true`.
-- Options page renders the new scriptlet, query-cleaning, and update controls without page errors.
+- Options page renders the scriptlet, query-cleaning, detection-resistance, referrer-trimming, and update controls without page errors.
 
 If GitHub is unreachable, the live update section is skipped and the script prints a skip message; unit tests still cover update offline and rate-limit logic.
 
@@ -172,6 +176,23 @@ Earlier live check with DinoBlock 1.3.0 on `https://www.youtube.com/watch?v=jNQX
 - No ad overlay was shown.
 
 These were short video checks. Seeking, fullscreen, subtitles, playlists, Shorts, mid-roll ads, and repeated ad scenarios were not exhaustively re-tested.
+
+## Live adblock-detector checks
+
+Adblock-detector sites were opened in Playwright Chromium 161 headless in three configurations: no extension, DinoBlock with detection resistance on, and DinoBlock with detection resistance off. These checks only show how the tested sites react. They do not show that DinoBlock is invisible to adblock detectors.
+
+- ToolKoala: with the setting on the bait element reported "Visible"; with the setting off it reported "Hidden". The Google request was blocked in all cases. The final verdict was "Ad blocker detected" in one run and "No ad blocker detected" in three repeated runs per configuration, so the verdict is unstable and not usable as proof of a bypass.
+- FiveFilters: reported "Ad blocking enabled!" with the setting on and with the setting off (3/3 runs each). The baseline without the extension reported "No ad blocking detected".
+- ThePCSpy: with DinoBlock the ad script was blocked and `ins.adsbygoogle` was absent. `#myTestAd` had class `blink` and the pseudo-content "STOP BLOCKING MY ADVERTS!" with the setting on and with the setting off. The baseline showed the ad.
+- MicroTechSoft: 0/4 signals and "no ad blocker detected" in all configurations. The bait elements `.adbox-300x250` and `.adbox-468x60` were not in the covered bait selector list at the time of this check; they were added to the list later and were not re-checked live.
+- AdBlockTesters: single run. Baseline 6 blocked and 30 not blocked; setting on 24 blocked and 13 not blocked; setting off 29 blocked and 8 not blocked.
+- Additional sites: AdBlockTester gave the same "Block visibility" result with the setting on and off. The MylesAgnew test could not run because of the site CSP (also without the extension); DinoBlock hid `.ad-slot` and `.ad-unit` in both cases and other bait selectors are not covered. d3ward was archived with no result, zonotools returned HTTP 503, and cybercard failed DNS.
+
+Observed limits:
+
+- Detection resistance changes only the reported values of hidden elements that match the known bait selectors. Other bait elements stay visible with their real hidden state.
+- Blocking a network request, a missing ad slot, or a blocked ad script can still reveal that an ad blocker is active, even when bait element measurements look normal.
+- The detector sites above still detected DinoBlock in at least one tested configuration.
 
 ## Browser observations
 

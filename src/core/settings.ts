@@ -50,6 +50,8 @@ export function sanitizeSiteOverride(value: unknown): SiteOverride | null {
     'fingerprinting',
     'scriptlets',
     'queryCleaning',
+    'detectionResistance',
+    'referrer',
   ] as const) {
     if (typeof value[key] === 'boolean') out[key] = value[key];
   }
@@ -90,6 +92,8 @@ export function normalizeSettings(raw: unknown): Settings {
   const gpcRaw = isRecord(raw.gpc) ? raw.gpc : {};
   const scriptletsRaw = isRecord(raw.scriptlets) ? raw.scriptlets : {};
   const queryCleaningRaw = isRecord(raw.queryCleaning) ? raw.queryCleaning : {};
+  const detectionResistanceRaw = isRecord(raw.detectionResistance) ? raw.detectionResistance : {};
+  const referrerRaw = isRecord(raw.referrer) ? raw.referrer : {};
   const updatesRaw = isRecord(raw.updates) ? raw.updates : {};
 
   const siteOverrides: Record<string, SiteOverride> = {};
@@ -145,6 +149,12 @@ export function normalizeSettings(raw: unknown): Settings {
     gpc: { enabled: bool(gpcRaw.enabled, defaults.gpc.enabled) },
     scriptlets: { enabled: bool(scriptletsRaw.enabled, defaults.scriptlets.enabled) },
     queryCleaning: { enabled: bool(queryCleaningRaw.enabled, defaults.queryCleaning.enabled) },
+    detectionResistance: {
+      enabled: bool(detectionResistanceRaw.enabled, defaults.detectionResistance.enabled),
+    },
+    referrer: {
+      trimCrossSite: bool(referrerRaw.trimCrossSite, defaults.referrer.trimCrossSite),
+    },
     updates: {
       channel: pick(updatesRaw.channel, UPDATE_CHANNELS, defaults.updates.channel),
       autoCheck: bool(updatesRaw.autoCheck, defaults.updates.autoCheck),
@@ -239,6 +249,8 @@ export function mergeSettingsPatch(base: Settings, patch: unknown): Settings {
     'gpc',
     'scriptlets',
     'queryCleaning',
+    'detectionResistance',
+    'referrer',
     'updates',
   ] as const) {
     if (isRecord(patch[key])) {

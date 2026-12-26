@@ -16,6 +16,8 @@ export interface SiteOverride {
   fingerprinting?: boolean;
   scriptlets?: boolean;
   queryCleaning?: boolean;
+  detectionResistance?: boolean;
+  referrer?: boolean;
 }
 
 export type SubscriptionCategory = 'ads' | 'privacy' | 'distractions';
@@ -74,6 +76,12 @@ export interface Settings {
   };
   queryCleaning: {
     enabled: boolean;
+  };
+  detectionResistance: {
+    enabled: boolean;
+  };
+  referrer: {
+    trimCrossSite: boolean;
   };
   updates: {
     channel: UpdateChannel;

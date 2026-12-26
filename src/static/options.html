@@ -61,7 +61,7 @@
         </nav>
         <div class="sidebar-footer">
           <a href="https://github.com/kongd6798-hue/DinoLinux" target="_blank" rel="noopener noreferrer">DinoLinux on GitHub ↗</a>
-          <span>DinoBlock v<span id="sidebar-version">1.5.0</span></span>
+          <span>DinoBlock v<span id="sidebar-version">1.6.0</span></span>
         </div>
       </aside>
 
@@ -347,6 +347,13 @@
               </div>
               <div class="setting-row">
                 <div class="setting-copy">
+                  <div class="setting-title" data-i18n="privacyDetection">Adblock detection resistance</div>
+                  <p class="setting-desc" data-i18n="privacyDetectionDesc">Reports normal visible size and style for hidden bait elements that adblock-detection scripts probe. Ads stay hidden. It covers common bait checks only and does not promise adblock invisibility. Site exceptions can turn it off.</p>
+                </div>
+                <label class="switch"><input id="set-detection-enabled" type="checkbox" data-i18n-aria-label="privacyDetection" /><span class="switch-track"><span class="switch-thumb"></span></span></label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
                   <div class="setting-title" data-i18n="privacyFingerprinting">Advanced fingerprinting protection (experimental)</div>
                   <p class="setting-desc" data-i18n="privacyFingerprintingDesc">Adds small, consistent noise to canvas and audio readbacks. Off by default. It can break canvas, image, audio, and sign-in features on some sites. Reload open pages after changing this setting.</p>
                 </div>
@@ -379,6 +386,13 @@
                   <p class="setting-desc" data-i18n="privacyQueryCleaningDesc">Off by default. Removes a reviewed list of campaign and click identifiers (UTM, fbclid, gclid, msclkid, and similar) from HTTPS and HTTP page links. Other query parameters, fragments, login state, checkout data, and signed URL parameters are kept. Chrome asks for host access to rewrite links. Site exceptions can turn it off.</p>
                 </div>
                 <label class="switch"><input id="set-query-cleaning" type="checkbox" data-i18n-aria-label="privacyQueryCleaning" /><span class="switch-track"><span class="switch-thumb"></span></span></label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title" data-i18n="privacyReferrerTrim">Trim cross-site referrer</div>
+                  <p class="setting-desc" data-i18n="privacyReferrerTrimDesc">Off by default. Removes the Referer header from third-party subresource requests, so other sites and embedded fonts, images, and scripts do not receive the page address. Page navigation keeps its Referer. Chrome asks for host access. Site exceptions can turn it off.</p>
+                </div>
+                <label class="switch"><input id="set-referrer-trim" type="checkbox" data-i18n-aria-label="privacyReferrerTrim" /><span class="switch-track"><span class="switch-thumb"></span></span></label>
               </div>
               <div class="setting-row">
                 <div class="setting-copy">

@@ -208,6 +208,13 @@
   "privacyGpc": { "message": "Invia il segnale Global Privacy Control" },
   "privacyGpcDesc": { "message": "Disattivato per impostazione predefinita. Invia l'intestazione HTTP Sec-GPC e imposta navigator.globalPrivacyControl su true. Chrome chiede il permesso per modificare le intestazioni delle richieste. È una preferenza dell'utente, non conformità legale automatica." },
   "privacyGpcPermission": { "message": "Global Privacy Control è attivo, ma Chrome non ha concesso l'accesso ai siti. Senza questo permesso l'intestazione HTTP Sec-GPC non viene inviata. Il segnale JavaScript resta attivo." },
+  "privacyDetection": { "message": "Resistenza al rilevamento AdBlock" },
+  "privacyDetectionDesc": { "message": "Segnala dimensioni e stile visibili normali per gli elementi civetta nascosti che gli script di rilevamento AdBlock controllano. Gli annunci restano nascosti. Copre solo i controlli civetta comuni e non promette invisibilità ad AdBlock. Le eccezioni per sito possono disattivarla." },
+  "privacyReferrerTrim": { "message": "Rimuovi Referer verso siti terzi" },
+  "privacyReferrerTrimDesc": { "message": "Disattivato per impostazione predefinita. Rimuove l'intestazione Referer dalle richieste di risorse verso siti terzi, così altri siti e font, immagini e script incorporati non ricevono l'indirizzo della pagina. La navigazione tra pagine mantiene il suo Referer. Chrome chiede l'accesso agli host. Le eccezioni per sito possono disattivarlo." },
+  "privacyReferrerTrimPermission": { "message": "La rimozione del Referer verso siti terzi non è stata attivata perché Chrome non ha concesso l'accesso agli host." },
+  "adsSiteDetection": { "message": "Resistenza al rilevamento" },
+  "adsSiteReferrer": { "message": "Rimozione Referer" },
 
   "filtersTitle": { "message": "Liste di filtri" },
   "filtersDescription": { "message": "Le regole incluse funzionano offline. Le sottoscrizioni facoltative aggiungono copertura e sono disattivate per impostazione predefinita." },

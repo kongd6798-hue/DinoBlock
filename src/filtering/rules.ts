@@ -35,6 +35,7 @@ export const MAX_SITE_ALLOW_RULES = 100;
 
 export const DYNAMIC_ID_RANGES = {
   gpc: { start: 9_000, end: 9_099 },
+  referrer: { start: 9_100, end: 9_199 },
   queryCleaning: { start: 9_200, end: 9_299 },
   custom: { start: 10_000, end: 19_999 },
   siteAllow: { start: 20_000, end: 20_999 },
@@ -232,7 +233,7 @@ export function validateDnrRule(rule: unknown, index = 0): string[] {
         if (h.operation !== 'append' && h.operation !== 'set' && h.operation !== 'remove') {
           errors.push(`${prefix}.action.${field} has an invalid operation.`);
         }
-        if (requireValue && typeof h.value !== 'string') {
+        if (requireValue && h.operation !== 'remove' && typeof h.value !== 'string') {
           errors.push(`${prefix}.action.${field} needs a string value.`);
         }
       }
@@ -420,6 +421,30 @@ export function buildDynamicRules(input: DynamicBuildInput): DynamicBuildResult 
         requestHeaders: [{ header: 'Sec-GPC', operation: 'set', value: '1' }],
       },
       condition: { urlFilter: '*', resourceTypes: [...ALL_RESOURCE_TYPES] },
+    });
+  }
+
+  // 1b2. Optional cross-site referrer trimming. Removes the Referer header on third-party
+  // subresource requests. Site exceptions and paused sites keep their Referer.
+  if (settings.referrer.trimCrossSite) {
+    const excluded = Object.entries(settings.siteOverrides)
+      .filter(([, override]) => override.enabled === false || override.referrer === false)
+      .map(([domain]) => domain)
+      .sort();
+    const condition: DnrRule['condition'] = {
+      urlFilter: '*',
+      domainType: 'thirdParty',
+      resourceTypes: [...SUBRESOURCE_TYPES],
+    };
+    if (excluded.length) condition.excludedInitiatorDomains = excluded;
+    addRule({
+      id: DYNAMIC_ID_RANGES.referrer.start,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        requestHeaders: [{ header: 'Referer', operation: 'remove' }],
+      },
+      condition,
     });
   }
 

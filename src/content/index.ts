@@ -3,6 +3,7 @@ import type { ObservedEvent } from '../core/stats';
 import type { Settings } from '../core/types';
 import { CookieManager } from './cookies';
 import { CosmeticEngine } from './cosmetic';
+import { applyDetectionResistance } from './detection';
 import { applyFingerprintProtection, applyGpcPreference } from './fingerprint';
 import { computeEffective, isYouTubeHost } from './state';
 import { YouTubeManager } from './youtube';
@@ -80,6 +81,7 @@ async function main(): Promise<void> {
     cookies.update(state.cookieMode);
     applyFingerprintProtection(state.fingerprinting);
     applyGpcPreference(state.gpc);
+    applyDetectionResistance(state.detectionResistance);
     if (isYouTube) {
       const root = document.documentElement;
       if (root) root.dataset.dinoblockYoutube = state.youtubeBlockRequests ? '1' : '0';

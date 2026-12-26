@@ -52,6 +52,8 @@ const server = http.createServer((req, res) => {
     <script src="/downloads.js"></script>
     <div class="ad-banner">ad</div>
     <div class="adsbox">ad</div>
+    <div class="ad-slot">ad</div>
+    <div class="ad-unit">ad</div>
     <div class="cookie-banner"><button id="cookie-accept" type="button">Accept all</button><button id="cookie-reject" type="button">Reject all</button></div>
     <div id="usercentrics-root" style="position:fixed;left:0;top:0;width:320px;height:120px"></div>
     <script>
@@ -132,18 +134,42 @@ const cookieRejected = await page.evaluate(() => {
   return bannerReject && !bannerAccept && Boolean(shadowReject);
 });
 const hidden = await page.evaluate(() => {
-  const selectors = [
-    '.ad-banner',
-    '.adsbox',
-    '.video-ad-container',
-    '.sticky-ad-container',
-    '.affiliate-ad',
-  ];
-  return selectors.every((selector) => {
+  const realSelectors = ['.video-ad-container', '.sticky-ad-container', '.affiliate-ad'];
+  const realHidden = realSelectors.every((selector) => {
     const node = document.querySelector(selector);
     return Boolean(node && getComputedStyle(node).display === 'none');
   });
+  const css = document.getElementById('dinoblock-cosmetic-style')?.textContent ?? '';
+  const baitSelectors = ['.ad-banner', '.adsbox', '.ad-slot', '.ad-unit'];
+  const baitCssHidden = baitSelectors.every((selector) => css.includes(`${selector}{display:none!important}`));
+  const baitMarked = baitSelectors.every(
+    (selector) => document.querySelector(selector)?.hasAttribute('data-dinoblock-hidden') === true,
+  );
+  return realHidden && baitCssHidden && baitMarked;
 });
+const detectionOn = await page.evaluate(() => {
+  const selectors = ['.ad-banner', '.adsbox', '.ad-slot', '.ad-unit'];
+  return selectors.every((selector) => {
+    const node = document.querySelector(selector);
+    if (!node) return false;
+    const style = getComputedStyle(node);
+    const rect = node.getBoundingClientRect();
+    return (
+      style.display === 'block' &&
+      style.visibility === 'visible' &&
+      style.getPropertyValue('display') === 'block' &&
+      node.offsetHeight === 250 &&
+      node.offsetWidth === 300 &&
+      node.offsetParent !== null &&
+      rect.height === 250 &&
+      rect.width === 300 &&
+      node.getClientRects().length === 1
+    );
+  });
+});
+const detectionScriptRan = await page.evaluate(() =>
+  document.documentElement?.dataset.dinoblockDetection === '1',
+);
 
 const beforeFingerprint = await page.evaluate(() => {
   const canvas = document.createElement('canvas');
@@ -256,6 +282,26 @@ await gpcPage.goto(`http://localhost:${port}/?gpc=1`, { waitUntil: 'domcontentlo
 await gpcPage.waitForTimeout(1200);
 const gpcOn = await gpcPage.evaluate(() => navigator.globalPrivacyControl === true);
 
+await serviceWorker.evaluate(async () => {
+  const stored = await chrome.storage.local.get('settings');
+  const settings = stored.settings ?? {};
+  settings.detectionResistance = { ...(settings.detectionResistance ?? {}), enabled: false };
+  await chrome.storage.local.set({ settings });
+});
+const detectionOffPage = await context.newPage();
+await detectionOffPage.goto(`http://localhost:${port}/?detection=off`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+await detectionOffPage.waitForTimeout(900);
+const detectionOff = await detectionOffPage.evaluate(() => {
+  const node = document.querySelector('.adsbox');
+  return Boolean(
+    node &&
+      document.documentElement?.dataset.dinoblockDetection !== '1' &&
+      getComputedStyle(node).display === 'none' &&
+      node.offsetHeight === 0,
+  );
+});
+await detectionOffPage.close();
+
 await context.close();
 second.close();
 server.close();
@@ -265,6 +311,9 @@ const result = {
   decoyAllowed,
   cookieRejected,
   hidden,
+  detectionScriptRan,
+  detectionOn,
+  detectionOff,
   fingerprintDisabled,
   fingerprintEnabled,
   gpcOff,
@@ -279,6 +328,9 @@ if (
   !decoyAllowed ||
   !cookieRejected ||
   !hidden ||
+  !detectionScriptRan ||
+  !detectionOn ||
+  !detectionOff ||
   !fingerprintDisabled ||
   !fingerprintEnabled ||
   !gpcOff ||

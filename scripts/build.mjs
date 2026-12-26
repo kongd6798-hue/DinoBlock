@@ -125,6 +125,7 @@ async function main() {
     entryPoints: {
       background: path.join(src, 'background', 'service-worker.ts'),
       content: path.join(src, 'content', 'index.ts'),
+      'detection-page': path.join(src, 'content', 'detection-page.ts'),
       'fingerprint-page': path.join(src, 'content', 'fingerprint-page.ts'),
       'scriptlets-page': path.join(src, 'content', 'scriptlets-page.ts'),
       'youtube-page': path.join(src, 'content', 'youtube-page.ts'),
@@ -144,6 +145,7 @@ async function main() {
     'manifest.json',
     'background.js',
     'content.js',
+    'detection-page.js',
     'fingerprint-page.js',
     'scriptlets-page.js',
     'youtube-page.js',

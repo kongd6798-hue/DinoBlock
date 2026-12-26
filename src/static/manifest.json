@@ -3,7 +3,7 @@
   "name": "__MSG_extensionName__",
   "short_name": "DinoBlock",
   "description": "__MSG_extensionDescription__",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "default_locale": "en",
   "minimum_chrome_version": "120",
   "icons": {
@@ -48,6 +48,18 @@
     "http://*/*"
   ],
   "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "detection-page.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    },
     {
       "matches": [
         "http://*/*",

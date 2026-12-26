@@ -4,7 +4,7 @@ DinoBlock | Ad & Privacy Protection
 
 Block Ads. Protect Privacy. Browse Freely.
 
-DinoBlock is a privacy-focused Manifest V3 browser extension for Google Chrome. It blocks advertisements, trackers, cookie annoyances, and distracting page elements using local filtering. Version 1.5.0 strengthens YouTube ad blocking by removing ad metadata from player responses before playback and no longer speeds up or mutes ads. Version 1.4.0 added optional tracking-parameter cleaning, popup guard scriptlets for five ad-monetized shorteners, and a GitHub Update Manager.
+DinoBlock is a privacy-focused Manifest V3 browser extension for Google Chrome. It blocks advertisements, trackers, cookie annoyances, and distracting page elements using local filtering. Version 1.6.0 adds adblock detection resistance for common bait elements and an optional cross-site referrer trim. Version 1.5.0 strengthened YouTube ad blocking by removing ad metadata from player responses before playback and no longer speeds up or mutes ads. Version 1.4.0 added optional tracking-parameter cleaning, popup guard scriptlets for five ad-monetized shorteners, and a GitHub Update Manager.
 
 DinoBlock is an independent project in the DinoLinux project family. DinoLinux is not required to use DinoBlock.
 
@@ -31,6 +31,8 @@ Part of the DinoLinux Project Family
 - English and Italian interface
 - Optional experimental fingerprinting protection for canvas and audio readbacks (off by default)
 - Optional user-controlled Global Privacy Control signal (off by default)
+- Adblock detection resistance for hidden common bait elements (on by default, with per-site exceptions; it covers common bait checks only and does not promise adblock invisibility)
+- Optional cross-site referrer trimming for third-party subresource requests (off by default, needs host access, with per-site exceptions)
 - Optional tracking query-parameter cleaning (off by default) with a reviewed 31-parameter allowlist and per-site exceptions
 - Popup guard scriptlet for `exe.io`, `shrinkme.io`, `shrinkearn.com`, `shorturl.at`, and `clk.sh` (on by default, with global and per-site opt-out)
 - GitHub Update Manager with stable and development channels, release notes, a toolbar badge, and official release-asset downloads
@@ -75,6 +77,8 @@ Other fingerprinting surfaces were evaluated and are not changed. Canvas `toData
 - **Live chat tracker filtering** is off by default because it also removes real customer support chat widgets.
 - **Block consent manager scripts** is off by default. It can hide a consent banner and prevent a site from showing its own choices. It does not give consent.
 - **Global Privacy Control** is off by default. When enabled, DinoBlock sets `navigator.globalPrivacyControl` to true and adds a dynamic `Sec-GPC: 1` HTTP request header rule. Chrome needs optional HTTPS host access for header changes and prompts for it when the setting is enabled. Without that permission, only the JavaScript signal applies. Dedicated Worker globals are not patched. This is a user preference, not automatic legal compliance.
+- **Adblock detection resistance** is on by default. For hidden elements that match known bait selectors (for example `.adsbox`, `.ad-slot`, `.ad-unit`, `.adbox-300x250`, `.adbox-468x60`, `#ad7280`), DinoBlock reports normal visible size and style to page scripts, while CSS keeps the elements hidden. Normal elements keep their real values. Turn it off globally or per site if a page breaks. It covers common bait checks only. It is not a guarantee that adblock use is invisible.
+- **Trim cross-site referrer** is off by default. When enabled, DinoBlock removes the `Referer` header from third-party subresource requests (images, scripts, fonts, XHR, frames, and similar). Page navigation keeps its Referer. Chrome asks for optional HTTP and HTTPS host access. If that permission is not granted, the rule does not apply. Some sites or content delivery networks use Referer for hotlink checks, so add a site exception if resources fail to load.
 
 ## Tracking query-parameter cleaning
 
@@ -108,6 +112,8 @@ DinoBlock cannot change Chrome's Privacy Sandbox settings through supported exte
 - Generic script-name rules can affect a site that uses those exact script names for non-advertising code. Disable ad blocking or add a site exception on that site if needed.
 - The optional fingerprinting setting covers canvas and audio readbacks only. It is not a complete anti-fingerprinting solution. In the EFF Cover Your Tracks test, enabling fingerprinting plus GPC made the tested Chromium fingerprint more unique (18.26 bits, unique) than the baseline (16.67 bits, nearly unique), so the optional setting is not presented as a uniqueness fix.
 - Tracking query-parameter cleaning removes only allowlisted tracking parameters. It does not strip every possible identifier, and it needs optional HTTP and HTTPS host access to apply redirects.
+- Adblock detection resistance covers a reviewed list of common bait selectors and only changes reported metrics and styles for hidden bait elements. It does not hide the extension from server-side detection, script bundle checks, or other detection methods, and it does not promise adblock invisibility. Very early page scripts that run before the content script reads settings may see the real hidden state.
+- Cross-site referrer trimming applies only to third-party subresource requests, not main-frame navigation. It needs optional HTTP and HTTPS host access. Some sites or CDNs depend on the Referer header and can block images, fonts, or scripts when it is missing; add a site exception or turn the setting off if a page breaks.
 - Popup scriptlet protection covers five shortener hosts and only `window.open`; it is not a general popup blocker or malware sandbox.
 - The Update Manager needs `api.github.com` access. If GitHub is unreachable or rate-limited, the extension keeps its last verified state and reports the error. Unpacked extensions cannot install updates automatically, so the user must download the official asset and reload the extension.
 

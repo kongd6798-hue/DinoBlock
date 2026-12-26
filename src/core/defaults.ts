@@ -1,7 +1,7 @@
 import type { FilterMeta, Settings, Stats, Subscription } from './types';
 
-export const EXTENSION_VERSION = '1.5.0';
-export const BUNDLED_RULES_VERSION = '1.5.0';
+export const EXTENSION_VERSION = '1.6.0';
+export const BUNDLED_RULES_VERSION = '1.6.0';
 export const REPO_URL = 'https://github.com/kongd6798-hue/DinoLinux';
 export const DINOBLOCK_REPO_URL = 'https://github.com/kongd6798-hue/DinoBlock';
 export const GITHUB_PROFILE_URL = 'https://github.com/kongd6798-hue';
@@ -67,6 +67,8 @@ export function createDefaultSettings(): Settings {
     gpc: { enabled: false },
     scriptlets: { enabled: true },
     queryCleaning: { enabled: false },
+    detectionResistance: { enabled: true },
+    referrer: { trimCrossSite: false },
     updates: { channel: 'stable', autoCheck: true },
     customRules: '',
     siteOverrides: {},

@@ -23,8 +23,14 @@ DinoBlock is an independent Manifest V3 extension in the DinoLinux project famil
 - Optional live chat widget ruleset (off by default) and consent manager script ruleset (off by default). Site privacy exceptions cover both.
 - Optional Global Privacy Control setting (off by default): sets `navigator.globalPrivacyControl` and adds a dynamic `Sec-GPC: 1` header rule. The header needs optional HTTPS host access.
 - Third-party EFF Cover Your Tracks simulator hosts (`trackersimulator.org`, `eviltracker.net`, `do-not-tracker.org`) and narrow error-monitoring and ad-creative rules for `js.sentry-cdn.com`, `d2wy8f7a9ursnm.cloudfront.net`, and `/banners/pr_advertising_ads_banner.`.
+- Optional cross-site referrer trimming (off by default): one declarativeNetRequest header rule removes the `Referer` header from third-party subresource requests. Main-frame navigation keeps its Referer. Honors paused sites and per-site `referrer` exceptions. Needs optional HTTP and HTTPS host access.
 - Optional tracking query-parameter cleaning (off by default): removes only a reviewed allowlist of 31 tracking parameters using declarativeNetRequest redirect rules, keeps unrelated parameters and fragments, and honors global opt-out, paused sites, and per-site exceptions. Needs optional HTTP and HTTPS host access.
 - Optional filter subscriptions for EasyList, EasyPrivacy, and EasyList Cookie. Subscriptions are disabled by default.
+
+## Detection resistance
+
+- On by default. A packaged MAIN-world script reports normal visible size, style, and rectangles for hidden elements that match known adblock-detection bait selectors (for example `.adsbox`, `.ad-banner`, `.ad-slot`, `.ad-unit`, `.adbox-300x250`, `.adbox-468x60`, `.pub_300x250`, `#ad-banner`, and `ins.adsbygoogle`). Ads stay hidden by CSS, and normal page elements keep their real values.
+- Covers common bait checks only. It is not a general anti-detection tool and does not promise adblock invisibility. It can be turned off globally or with a per-site `detectionResistance` exception.
 
 ## YouTube protection
 
@@ -47,7 +53,7 @@ DinoBlock is an independent Manifest V3 extension in the DinoLinux project famil
 
 ## Privacy and site controls
 
-- Per-site exceptions for protection, ads, YouTube, cookies, distractions, privacy, and fingerprinting.
+- Per-site exceptions for protection, ads, YouTube, cookies, distractions, privacy, fingerprinting, scriptlets, query cleaning, detection resistance, and referrer trimming.
 - Local statistics for ads, trackers, cookies, distractions, and YouTube events.
 - Optional experimental fingerprinting protection:
   - Off by default.
