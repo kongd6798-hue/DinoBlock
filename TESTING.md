@@ -31,7 +31,7 @@ Unit tests cover:
 - Popup guard: ad-host and unactivated cross-site blocking, preservation of normal popups, login/OAuth/payment allowlists, same-site links, and restoration of the original `window.open`.
 - Scriptlet registration matches: exact HTTPS apex and `www` hosts, global opt-out, and per-site opt-out.
 - YouTube helpers, additional ad selectors, and the new YouTube ad endpoint/network rules, including checks that googlevideo.com and s.youtube.com stay unblocked.
-- YouTube page script helpers: ad metadata pruning on root responses, player-response wrappers, prefetch data, and Shorts ad entries; normal video data stays; `isInlinePlaybackNoAd` is added only to valid player request bodies; endpoint matchers ignore playback stats and non-player endpoints.
+- YouTube page script helpers: ad metadata pruning on root responses, player-response wrappers, prefetch data, and Shorts ad entries; normal video data stays; player request bodies stay unchanged and gain no `isInlinePlaybackNoAd` flag; response endpoint matchers ignore playback stats and non-response endpoints.
 - Detection resistance and referrer trimming: bait selector matching (known probes including `.ad-slot`, `.ad-unit`, `.adbox-300x250`, `.adbox-468x60`, `.ad300x250`, `.ad-widget`, `#ad7280`, and `#ad-placement`, normal elements, null and throwing matchers), default values, per-site exceptions, paused-site and master-switch behavior, the single third-party `Referer` removal rule and its exclusions, header-removal rule validation, and that the rule is absent when disabled.
 
 ## End-to-end tests
@@ -45,7 +45,8 @@ Unit tests cover:
 - Cosmetic hiding of initial and dynamically inserted ad containers.
 - Cookie banner reject-button handling, including a shadow-root consent button with a German reject label, and checks that the Accept button is not clicked.
 - Optional fingerprinting protection disabled by default and active after enabling.
-- Detection resistance: hidden `.ad-banner`, `.adsbox`, `.ad-slot`, and `.ad-unit` elements still have hiding CSS and the hidden marker, but with detection resistance on they report fake visible `display`, size, offset parent, client rects, and rectangles. With the setting off, a new page reports real `display: none` and zero height.
+- Detection resistance: hidden `.ad-banner`, `.adsbox`, `.ad-slot`, and `.ad-unit` elements still have hiding CSS in page stylesheets, but with detection resistance on they report fake visible `display`, size, offset parent, client rects, and rectangles. With the setting off, a new page reports real `display: none` and zero height. The page has no extension-named DOM attributes, no branded style id, no `data-dinoblock-hidden` markers, and no `window.__dinoblock*` globals.
+- Consent rejection also handles a consent container located inside an open shadow root (`.cc-main` style container), in addition to a reject button inside a shadow root of a document container.
 - The E2E page uses a temporary host mapping for `dinoblock.test` so site exceptions can use a normal domain.
 - Canvas and audio readback changes are consistent across repeated calls when fingerprinting protection is enabled.
 - Global Privacy Control JavaScript signal stays off by default and becomes true after enabling.
@@ -63,7 +64,7 @@ The test uses a temporary browser profile. It does not change the normal browser
 - Cross-site referrer trimming in Chromium: with the setting off the third-party image request keeps a `Referer`; with the setting on the dynamic rule 9100 exists (`modifyHeaders`, remove `Referer`, third-party subresources only), the third-party image request has no `Referer`, a `dinoblock.test` `referrer: false` site exception keeps it, and turning the setting off removes the rule.
 - Live Update Manager against the GitHub Releases API: startup check, stable channel ignoring pre-releases, badge matching channel availability, development channel finding the newest release, red `!` badge and version title, official asset and SHA-256 metadata, English and Italian popup notices with dynamic version, release notes display, unpacked Update action returning the official asset URL and manual-update message, UI action message, Later hiding the notice while keeping the badge, switching back to stable matching the stable channel state, and installed-version verification. Expected channel versions are derived from the current GitHub release list, so the check stays valid after newer releases are published.
  - Synthetic YouTube page served on `https://www.youtube.com/watch` with a fake player: adding `ad-showing` makes the packaged content script click the Skip and overlay close buttons while playback rate and mute state stay unchanged.
-- Packaged `youtube-page.js` on that page: `ytInitialPlayerResponse`, `JSON.parse`, a fetch response, and an XHR `responseText` lose ad metadata but keep `videoDetails`; outgoing fetch and XHR player request bodies contain `"isInlinePlaybackNoAd":true`.
+- Packaged `youtube-page.js` on that page: `ytInitialPlayerResponse`, `JSON.parse`, a fetch response, and an XHR `responseText` lose ad metadata but keep `videoDetails`; `JSON.stringify` output and outgoing fetch and XHR player request bodies stay unchanged and contain no `isInlinePlaybackNoAd` flag.
 - Options page renders the scriptlet, query-cleaning, detection-resistance, referrer-trimming, and update controls without page errors.
 
 If GitHub is unreachable, the live update section is skipped and the script prints a skip message; unit tests still cover update offline and rate-limit logic.
@@ -161,7 +162,9 @@ These checks confirm page loading and absence of page-level script errors. They 
 
 ## YouTube playback check
 
-DinoBlock 1.5.0 adds a packaged MAIN-world script that removes YouTube ad metadata from player responses and marks outgoing player requests as ad-free, and removes ad speed-up and mute so a late ad cannot stall playback. The automated matrix tests this on a synthetic YouTube player page.
+DinoBlock 1.6.0 and earlier added a packaged MAIN-world script that removes YouTube ad metadata from player responses, and 1.5.0/1.6.0 also marked outgoing player requests with `isInlinePlaybackNoAd`. DinoBlock 1.7.0 removes that request flag because the 1.5.0 live checks below linked it to invalid stream URLs and "Something went wrong" playback errors. The automated matrix tests metadata pruning and unchanged request bodies on a synthetic YouTube player page.
+
+NOT TESTED: live YouTube playback with DinoBlock 1.7.0 in branded Google Chrome after the request-flag removal. Before publishing a 1.7.0 release, repeat the headed Chrome 159 check below with default settings, YouTube allowlisted, and other extensions disabled, and record playback results for initial playback, seeking, subtitles, playlists, Shorts, and multiple consecutive videos.
 
 Live checks in branded Google Chrome 159 (headed window, unpacked `dist/` loaded with CDP `Extensions.loadUnpacked`, temporary profile) on `https://www.youtube.com/watch?v=aircAruvnKk`:
 
@@ -176,6 +179,24 @@ Earlier live check with DinoBlock 1.3.0 on `https://www.youtube.com/watch?v=jNQX
 - No ad overlay was shown.
 
 These were short video checks. Seeking, fullscreen, subtitles, playlists, Shorts, mid-roll ads, and repeated ad scenarios were not exhaustively re-tested.
+
+## Detection signal audit (v1.7.0)
+
+Findings from reviewing the v1.6.0 code. Statuses use PASS, FAIL, PARTIAL, NOT REPRODUCED, UNSUPPORTED, NOT TESTED.
+
+| Detection vector | Root cause | Affected component | Correction | Status |
+| --- | --- | --- | --- | --- |
+| Extension-named DOM markers | `data-dinoblock-detection`, `data-dinoblock-fingerprint`, `data-dinoblock-gpc`, and `data-dinoblock-youtube` attributes on the root element | content scripts and page-world helpers | State moved to in-memory event channel | FIXED (E2E no-artifact check passes) |
+| Branded cosmetic artifacts | `style#dinoblock-cosmetic-style` and `data-dinoblock-hidden` attributes on hidden ad elements | `content/cosmetic.ts` | Style element has no id; hidden elements tracked in a `WeakSet` | FIXED (E2E CSS hiding check passes) |
+| Extension-named globals | `window.__dinoblockYoutubePage`, `window.__dinoblockPopupGuard`, and `__dinoblockPatched` on XHR objects | YouTube and shortener page scripts | Globals removed; `WeakSet` used for XHR instances | FIXED (E2E no-globals check passes) |
+| Patched native function identity | `getComputedStyle`, `getBoundingClientRect`, canvas/audio readbacks, JSON.parse, fetch, XHR, `window.open` are replaced while a feature is active | page-world scripts | Not changed; DinoBlock does not spoof native function identity | PARTIAL (documented limitation) |
+| Cosmetic CSS hiding and blocked requests | `display:none!important` rules and blocked network requests are observable without page-world patches | cosmetic engine and DNR rules | Not changed; hiding and blocking are the product's function | UNSUPPORTED (inherent) |
+| YouTube access warnings | YouTube decides access and shows its own adblock warning | YouTube server-side | Not hidden or bypassed; site exception documented | UNSUPPORTED (do not circumvent) |
+| YouTube playback errors | `isInlinePlaybackNoAd` request flag caused invalid stream URLs and "Something went wrong" | `content/youtube-page.ts`, `core/youtube-prune.ts` | Flag removed; request bodies left unchanged | FIXED on synthetic page; NOT TESTED on live branded Chrome in 1.7.0 |
+| Consent banners in open shadow roots | Container discovery only scanned `document`, not open shadow roots | `content/cookies.ts` | Bounded open shadow-root scan added | FIXED (E2E shadow container check passes) |
+| False positives on normal pages | Cosmetic selectors are specific; no generic modal or role dialog selectors | `filtering/selectors.ts` | Audited, no change | NOT REPRODUCED in review |
+
+These results come from code review and Playwright Chromium 161 automation. They do not prove that every detector or website behaves the same way.
 
 ## Live adblock-detector checks
 

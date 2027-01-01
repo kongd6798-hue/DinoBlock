@@ -426,11 +426,14 @@ const pruneState = await ytPrunePage.evaluate(async () => {
     req.onload = () => resolve({ text: req.responseText });
     req.send(body);
   });
-  let stringifiedFlag = false;
+  let stringifiedUnchanged = false;
   try {
-    stringifiedFlag = JSON.parse(stringified).playbackContext.contentPlaybackContext.isInlinePlaybackNoAd === true;
+    const data = JSON.parse(stringified);
+    stringifiedUnchanged =
+      !('isInlinePlaybackNoAd' in data.playbackContext.contentPlaybackContext) &&
+      data.playbackContext.contentPlaybackContext.html5Preference === 'HTML5_PREF_WANTS';
   } catch {
-    stringifiedFlag = false;
+    stringifiedUnchanged = false;
   }
   return {
     initialAdFree: Boolean(initial && !hasAds(initial) && initial.videoDetails?.videoId === 'dinoblock-test' && initial.streamingData?.ok === true),
@@ -443,7 +446,7 @@ const pruneState = await ytPrunePage.evaluate(async () => {
         !xhr.text.includes('adSlots') &&
         xhr.text.includes('videoDetails'),
     ),
-    stringifiedHasFlag: typeof stringified === 'string' && stringified.includes('"isInlinePlaybackNoAd":true') && stringifiedFlag,
+    stringifiedUnchanged,
   };
 });
 const postedBodies = ytPlayerRequests.map((entry) => entry.body).filter((body) => body.includes('contentPlaybackContext'));
@@ -453,12 +456,12 @@ check(
     pruneState.parsedAdFree &&
     pruneState.fetchedAdFree &&
     pruneState.xhrTextAdFree &&
-    pruneState.stringifiedHasFlag,
+    pruneState.stringifiedUnchanged,
   JSON.stringify(pruneState),
 );
 check(
-  'youtubeInlinePlayerRequestsMarkedNoAd',
-  postedBodies.length >= 2 && postedBodies.every((body) => body.includes('"isInlinePlaybackNoAd":true')),
+  'youtubePlayerRequestsLeftUnchanged',
+  postedBodies.length >= 2 && postedBodies.every((body) => !body.includes('isInlinePlaybackNoAd')),
   JSON.stringify(postedBodies),
 );
 await ytPrunePage.close();

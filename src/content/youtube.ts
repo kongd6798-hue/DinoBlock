@@ -2,6 +2,18 @@ export function isYouTubeAdShowing(classList: { contains: (token: string) => boo
   return classList.contains('ad-showing') || classList.contains('ad-interrupting');
 }
 
+/**
+ * Tell the page-world script whether ad metadata pruning is active.
+ * State stays in memory; no page-visible DOM attribute is written.
+ */
+export function applyYouTubeConfig(enabled: boolean): void {
+  try {
+    window.dispatchEvent(new CustomEvent('dinoblock:youtube-config', { detail: { enabled } }));
+  } catch {
+    // Ignore pages that reject custom events.
+  }
+}
+
 const SKIP_BUTTON_SELECTORS = [
   '.ytp-skip-ad-button',
   '.ytp-ad-skip-button-modern',

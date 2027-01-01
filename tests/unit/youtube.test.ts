@@ -4,8 +4,6 @@ import { YOUTUBE_SELECTORS } from '../../src/filtering/selectors';
 import { generateStaticRuleSets, validateRuleSet } from '../../src/filtering/rules';
 import { isYouTubeAdShowing } from '../../src/content/youtube';
 import {
-  addInlinePlaybackNoAd,
-  isYouTubePlayerRequestUrl,
   isYouTubePlayerResponseUrl,
   pruneYouTubeAdFields,
 } from '../../src/core/youtube-prune';
@@ -91,22 +89,21 @@ test('YouTube Shorts ad entries are removed and normal entries stay', () => {
   );
 });
 
-test('player requests get isInlinePlaybackNoAd only when valid and not already set', () => {
-  const request = '{"context":{"client":{"clientName":"WEB"}},"playbackContext":{"contentPlaybackContext":{"html5Preference":"HTML5_PREF_WANTS"}}}';
-  const modified = addInlinePlaybackNoAd(request);
-  assert.ok(modified);
-  assert.equal(JSON.parse(modified).playbackContext.contentPlaybackContext.isInlinePlaybackNoAd, true);
-  assert.equal(JSON.parse(modified).playbackContext.contentPlaybackContext.html5Preference, 'HTML5_PREF_WANTS');
-  assert.equal(addInlinePlaybackNoAd(modified), null, 'already marked');
-  assert.equal(addInlinePlaybackNoAd('{"context":{}}'), null, 'no playback context');
-  assert.equal(addInlinePlaybackNoAd('{"contentPlaybackContext":{}}'), null, 'empty context stays valid');
-  assert.ok(addInlinePlaybackNoAd('{"contentPlaybackContext":{"a":1}}'));
+test('YouTube pruning leaves player request bodies and valid player responses untouched', () => {
+  const request = {
+    context: { client: { clientName: 'WEB' } },
+    playbackContext: { contentPlaybackContext: { html5Preference: 'HTML5_PREF_WANTS' } },
+  };
+  const snapshot = JSON.stringify(request);
+  assert.equal(pruneYouTubeAdFields(request), false);
+  assert.equal(JSON.stringify(request), snapshot, 'request bodies must stay unchanged');
+  assert.equal('isInlinePlaybackNoAd' in request.playbackContext.contentPlaybackContext, false);
 });
 
-test('YouTube endpoint matchers target InnerTube requests and responses only', () => {
-  assert.equal(isYouTubePlayerRequestUrl('https://www.youtube.com/youtubei/v1/player?prettyPrint=false'), true);
-  assert.equal(isYouTubePlayerRequestUrl('https://www.youtube.com/youtubei/v1/get_watch?x=1'), true);
-  assert.equal(isYouTubePlayerRequestUrl('https://www.youtube.com/youtubei/v1/next'), false);
+test('YouTube endpoint matchers target InnerTube responses only', () => {
+  assert.equal(isYouTubePlayerResponseUrl('https://www.youtube.com/youtubei/v1/player?prettyPrint=false'), true);
+  assert.equal(isYouTubePlayerResponseUrl('https://www.youtube.com/youtubei/v1/get_watch?x=1'), true);
+  assert.equal(isYouTubePlayerResponseUrl('https://www.youtube.com/youtubei/v1/next'), true);
   assert.equal(isYouTubePlayerResponseUrl('https://www.youtube.com/youtubei/v1/next?key=1'), true);
   assert.equal(isYouTubePlayerResponseUrl('https://www.youtube.com/youtubei/v1/browse'), true);
   assert.equal(isYouTubePlayerResponseUrl('https://www.youtube.com/youtubei/v1/reel/reel_watch_sequence'), true);

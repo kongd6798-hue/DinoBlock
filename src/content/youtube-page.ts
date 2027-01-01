@@ -1,37 +1,27 @@
 /**
  * Packaged MAIN-world YouTube script. It runs at document_start on YouTube
- * pages, before the page scripts, and only acts while the content script has
- * not set data-dinoblock-youtube="0" on the document element.
+ * pages, before the page scripts. The content script keeps it informed of the
+ * "Block YouTube ad requests" setting through a custom event; the default is on.
  *
- * It has three narrow jobs:
+ * It has two narrow jobs:
  * - remove ad metadata (adPlacements, playerAds, adSlots, adBreakHeartbeatParams)
  *   from parsed JSON, fetched/XHR InnerTube responses, and ytInitialPlayerResponse,
- * - add "isInlinePlaybackNoAd": true to outgoing player requests,
  * - report real removals so the content script can count them.
  *
- * It never blocks video streams, never touches the video element, and never
- * changes normal player data.
+ * It does not modify outgoing player request bodies. The old isInlinePlaybackNoAd
+ * request flag made YouTube return invalid stream URLs and stall playback, so it
+ * was removed in 1.7.0. It never blocks video streams, never touches the video
+ * element, and never changes normal player data.
  */
 import {
-  addInlinePlaybackNoAd,
-  isYouTubePlayerRequestUrl,
   isYouTubePlayerResponseUrl,
   pruneYouTubeAdFields,
 } from '../core/youtube-prune';
 
-declare global {
-  interface Window {
-    __dinoblockYoutubePage?: boolean;
-  }
-}
+const CONFIG_EVENT = 'dinoblock:youtube-config';
 
-function blockingEnabled(): boolean {
-  try {
-    return document.documentElement?.dataset.dinoblockYoutube !== '0';
-  } catch {
-    return true;
-  }
-}
+let blocking = true;
+const patchedXhr = new WeakSet<XMLHttpRequest>();
 
 function notifyBlocked(): void {
   try {
@@ -42,17 +32,19 @@ function notifyBlocked(): void {
 }
 
 function install(): void {
-  if (window.__dinoblockYoutubePage) return;
-  window.__dinoblockYoutubePage = true;
-
   const nativeParse = JSON.parse;
   const nativeStringify = JSON.stringify;
+
+  window.addEventListener(CONFIG_EVENT, (event) => {
+    const detail = (event as CustomEvent<{ enabled?: unknown }>).detail;
+    blocking = detail?.enabled !== false;
+  });
 
   // 1. Parsed JSON (inline data, cached responses, response.json() helpers).
   try {
     const patchedParse = function (this: unknown, text: string, reviver?: unknown): unknown {
       const result = Reflect.apply(nativeParse, this, reviver === undefined ? [text] : [text, reviver]);
-      if (blockingEnabled() && result && typeof result === 'object') {
+      if (blocking && result && typeof result === 'object') {
         try {
           if (pruneYouTubeAdFields(result)) notifyBlocked();
         } catch {
@@ -66,22 +58,7 @@ function install(): void {
     // Keep the native parser if the page locks JSON first.
   }
 
-  // 2. Outgoing JSON strings for player requests.
-  try {
-    const patchedStringify = function (this: unknown, ...args: unknown[]): string | undefined {
-      const out = Reflect.apply(nativeStringify, this, args) as string | undefined;
-      if (typeof out === 'string' && out.includes('"contentPlaybackContext"') && blockingEnabled()) {
-        const modified = addInlinePlaybackNoAd(out);
-        if (modified !== null) return modified;
-      }
-      return out;
-    };
-    JSON.stringify = patchedStringify as typeof JSON.stringify;
-  } catch {
-    // Keep the native serializer.
-  }
-
-  // 3. Inline first-paint player response (cold page loads).
+  // 2. Inline first-paint player response (cold page loads).
   try {
     let stored: unknown;
     Object.defineProperty(window, 'ytInitialPlayerResponse', {
@@ -92,7 +69,7 @@ function install(): void {
       },
       set(value: unknown) {
         try {
-          if (blockingEnabled() && value && typeof value === 'object') {
+          if (blocking && value && typeof value === 'object') {
             if (pruneYouTubeAdFields(value)) notifyBlocked();
           }
         } catch {
@@ -105,7 +82,7 @@ function install(): void {
     // The property already exists; JSON.parse and fetch hooks still apply.
   }
 
-  // 4. fetch(): rewrite outgoing player bodies and prune InnerTube JSON responses.
+  // 3. fetch(): prune InnerTube JSON responses. Request bodies are left unchanged.
   try {
     const nativeFetch = window.fetch;
     if (typeof nativeFetch === 'function') {
@@ -146,15 +123,6 @@ function install(): void {
         input: RequestInfo | URL,
         init?: RequestInit,
       ): Promise<Response> {
-        let nextInit = init;
-        try {
-          if (init && typeof init.body === 'string' && blockingEnabled()) {
-            const body = addInlinePlaybackNoAd(init.body);
-            if (body !== null) nextInit = { ...init, body };
-          }
-        } catch {
-          nextInit = init;
-        }
         const url =
           typeof input === 'string'
             ? input
@@ -163,8 +131,8 @@ function install(): void {
               : typeof (input as Request | undefined)?.url === 'string'
                 ? (input as Request).url
                 : '';
-        const pending = Reflect.apply(nativeFetch, this, nextInit === init ? [input, init] : [input, nextInit]) as Promise<Response>;
-        if (!blockingEnabled() || !isYouTubePlayerResponseUrl(url)) return pending;
+        const pending = Reflect.apply(nativeFetch, this, [input, init]) as Promise<Response>;
+        if (!blocking || !isYouTubePlayerResponseUrl(url)) return pending;
         return pending.then(rewriteResponse, (error: unknown) => Promise.reject(error));
       };
       window.fetch = patchedFetch as typeof window.fetch;
@@ -173,26 +141,24 @@ function install(): void {
     // Keep the native fetch.
   }
 
-  // 5. XMLHttpRequest: rewrite player bodies and prune InnerTube responses.
+  // 4. XMLHttpRequest: prune InnerTube responses. Request bodies are left unchanged.
   try {
     const proto = XMLHttpRequest.prototype;
     const nativeOpen = proto.open;
-    const nativeSend = proto.send;
     const responseTextGetter = Object.getOwnPropertyDescriptor(proto, 'responseText')?.get;
     const responseGetter = Object.getOwnPropertyDescriptor(proto, 'response')?.get;
-    const requestUrls = new WeakMap<XMLHttpRequest, string>();
 
     const patchInstance = (xhr: XMLHttpRequest): void => {
       if (!responseTextGetter || !responseGetter) return;
-      if ((xhr as unknown as Record<string, unknown>).__dinoblockPatched) return;
+      if (patchedXhr.has(xhr)) return;
       try {
-        Object.defineProperty(xhr, '__dinoblockPatched', { value: true, configurable: true });
+        patchedXhr.add(xhr);
         Object.defineProperty(xhr, 'responseText', {
           configurable: true,
           get(this: XMLHttpRequest) {
             const raw = responseTextGetter.call(this) as string;
             try {
-              if (!blockingEnabled() || this.readyState !== 4 || typeof raw !== 'string' || !raw) return raw;
+              if (!blocking || this.readyState !== 4 || typeof raw !== 'string' || !raw) return raw;
               const data: unknown = nativeParse(raw);
               if (pruneYouTubeAdFields(data)) {
                 notifyBlocked();
@@ -210,7 +176,7 @@ function install(): void {
           get(this: XMLHttpRequest) {
             const raw = responseGetter.call(this);
             try {
-              if (blockingEnabled() && this.readyState === 4 && raw && typeof raw === 'object') {
+              if (blocking && this.readyState === 4 && raw && typeof raw === 'object') {
                 if (pruneYouTubeAdFields(raw)) notifyBlocked();
               }
             } catch {
@@ -232,32 +198,13 @@ function install(): void {
     ): void {
       try {
         const href = typeof url === 'string' ? url : url.href;
-        requestUrls.set(this, href);
-        if (blockingEnabled() && isYouTubePlayerResponseUrl(href)) patchInstance(this);
+        if (blocking && isYouTubePlayerResponseUrl(href)) patchInstance(this);
       } catch {
         // Ignore.
       }
       Reflect.apply(nativeOpen, this, [method, url, ...rest]);
     };
     proto.open = patchedOpen as typeof proto.open;
-
-    const patchedSend = function (
-      this: XMLHttpRequest,
-      body?: Document | XMLHttpRequestBodyInit | null,
-    ): void {
-      let nextBody = body;
-      try {
-        const url = requestUrls.get(this) ?? '';
-        if (blockingEnabled() && typeof body === 'string' && isYouTubePlayerRequestUrl(url)) {
-          const modified = addInlinePlaybackNoAd(body);
-          if (modified !== null) nextBody = modified;
-        }
-      } catch {
-        nextBody = body;
-      }
-      nativeSend.call(this, nextBody);
-    };
-    proto.send = patchedSend as typeof proto.send;
   } catch {
     // Keep the native XMLHttpRequest.
   }

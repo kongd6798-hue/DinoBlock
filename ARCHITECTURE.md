@@ -8,9 +8,9 @@ DinoBlock uses a Manifest V3 service worker, content scripts, declarativeNetRequ
 - `filtering`: rule parsing, DNR rule building (domain, path, regex, GPC header, and query-cleaning redirect entries), and selectors.
 - `content`: cosmetic, cookie, YouTube, optional fingerprinting protection, and event batching.
 - `content/scriptlets-page.ts`: MAIN-world popup guard for the five opted-in shortener hosts. It wraps `window.open` and delegates allowed calls to the original function.
-- `content/detection-page.ts`: MAIN-world script loaded at `document_start` on all web pages. While the content script sets the `data-dinoblock-detection` marker, it reports fake visible metrics and styles for hidden elements that match `core/detection.ts` bait selectors. Normal elements keep real values. The content script clears the marker when the global or per-site setting is off.
-- `content/youtube-page.ts`: MAIN-world YouTube script loaded at `document_start` through the manifest. It prunes ad metadata from `ytInitialPlayerResponse`, `JSON.parse`, fetch/XHR InnerTube responses, removes Shorts ad entries, and adds `isInlinePlaybackNoAd` to outgoing player requests. The content script sets `data-dinoblock-youtube` on the root element from the "Block YouTube ad requests" setting, and counts real removals through a custom event.
-- `core/youtube-prune.ts`: pure pruning, request-flag, and endpoint-matching helpers used by the page script and unit tests.
+- `content/detection-page.ts`: MAIN-world script loaded at `document_start` on all web pages. The content script sends the setting through a custom event; the page script keeps the active flag in memory and writes no DOM marker. While active, it reports fake visible metrics and styles for hidden elements that match `core/detection.ts` bait selectors. Normal elements keep real values.
+- `content/youtube-page.ts`: MAIN-world YouTube script loaded at `document_start` through the manifest. It prunes ad metadata from `ytInitialPlayerResponse`, `JSON.parse`, fetch/XHR InnerTube responses and removes Shorts ad entries. It does not modify outgoing player request bodies: the `isInlinePlaybackNoAd` flag was removed in 1.7.0 because it caused invalid stream URLs and playback errors. The content script sends the "Block YouTube ad requests" setting through a custom event (default on), and counts real removals through another custom event.
+- `core/youtube-prune.ts`: pure ad-metadata pruning and response endpoint-matching helpers used by the page script and unit tests.
 - `ui`: popup and options rendering, including the update notice and release notes.
 - `background`: state, filter sync, scriptlet registration sync, update checks and badge state, filters, and diagnostics.
 
@@ -33,6 +33,14 @@ When the optional setting is on, `src/filtering/rules.ts` adds one dynamic `modi
 ## Query cleaning
 
 `src/core/query-cleaning.ts` holds the reviewed 31-parameter tracking allowlist. Chrome rejected one large regex redirect rule because the compiled regex exceeded the 2KB memory limit, so `src/filtering/rules.ts` creates two declarativeNetRequest redirect rules per parameter (`?param=` and `&param=`, IDs 9200–9261) with `queryTransform.removeParams`. Rules need `declarativeNetRequestWithHostAccess` and optional HTTP/HTTPS host access. Site exceptions use `excludedRequestDomains`.
+
+## Page-world state and fingerprinting
+
+MAIN-world helpers (`detection-page`, `fingerprint-page`, `youtube-page`, `scriptlets-page`) and the cosmetic engine write no extension-named DOM attributes, style ids, or `window.__dinoblock*` globals. Settings reach the page scripts through custom events, and active state stays in the closure. The cosmetic engine tracks hidden elements in a `WeakSet`. Patched page APIs are still observable through JavaScript reflection while a feature is active; DinoBlock does not spoof native function identity.
+
+## Consent dialog discovery
+
+`src/content/cookies.ts` scans the document and open shadow roots (up to three levels and 3,000 visited elements) for known consent containers, then looks for a visible reject control in the container or its shadow root. Closed shadow roots and cross-origin consent iframes remain uninspectable.
 
 ## Scriptlets
 

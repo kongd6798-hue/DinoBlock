@@ -1,10 +1,13 @@
 /**
  * Optional adblock-detection resistance for common bait elements.
  *
- * Runs in the page world at document_start. While the content script marks detection
- * resistance as active, hidden bait elements (display: none) report plausible visible metrics
+ * Runs in the page world at document_start. While the content script tells it that detection
+ * resistance is active, hidden bait elements (display: none) report plausible visible metrics
  * and styles. Normal page elements keep their real values. The CSS hiding of ad slots does not
  * change, so users still do not see the ads.
+ *
+ * The active flag and the bait list stay in memory, so no page-visible DOM attribute or global
+ * variable with an extension-specific name is needed.
  *
  * This covers scripted bait checks only. It is not a general anti-detection guarantee.
  */
@@ -16,18 +19,10 @@ import {
   isDetectionBait,
 } from '../core/detection';
 
-const MARKER = 'dinoblockDetection';
 const EVENT = 'dinoblock:detection';
 
 let installed = false;
-
-function isActive(): boolean {
-  try {
-    return document.documentElement?.dataset[MARKER] === '1';
-  } catch {
-    return false;
-  }
-}
+let active = false;
 
 function fakeRect(): DOMRect {
   const rect = {
@@ -62,7 +57,7 @@ function install(): void {
   const originalGetComputedStyle = window.getComputedStyle.bind(window);
 
   const isHiddenBait = (element: Element): boolean => {
-    if (!isActive()) return false;
+    if (!active) return false;
     try {
       if (originalGetComputedStyle(element).display !== 'none') return false;
     } catch {
@@ -159,7 +154,7 @@ function install(): void {
       pseudoElement?: string | null,
     ): CSSStyleDeclaration {
       const style = originalGetComputedStyle(element, pseudoElement ?? undefined);
-      if (pseudoElement || style.display !== 'none' || !isActive() || !isDetectionBait(element)) {
+      if (pseudoElement || style.display !== 'none' || !active || !isDetectionBait(element)) {
         return style;
       }
       const fake = DETECTION_FAKE_STYLE;
@@ -185,11 +180,10 @@ function install(): void {
 
 window.addEventListener(EVENT, (event) => {
   const detail = (event as CustomEvent<{ enabled?: unknown }>).detail;
-  if (detail?.enabled === true) install();
+  if (detail?.enabled === true) {
+    active = true;
+    install();
+  } else {
+    active = false;
+  }
 });
-
-try {
-  if (document.documentElement?.dataset[MARKER] === '1') install();
-} catch {
-  // Ignore pages without a normal document element.
-}

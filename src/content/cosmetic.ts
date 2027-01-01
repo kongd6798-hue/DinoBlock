@@ -12,9 +12,6 @@ import {
 } from '../filtering/selectors';
 import type { EffectiveState } from './state';
 
-const STYLE_ID = 'dinoblock-cosmetic-style';
-const MARK_ATTR = 'data-dinoblock-hidden';
-
 type CountCategory = 'ads' | 'youtube' | 'distractions';
 
 function ruleApplies(
@@ -110,7 +107,6 @@ export class CosmeticEngine {
   update(settings: Settings, state: EffectiveState): void {
     const groups = buildGroups(settings, state);
     this.groups = groups;
-    this.clearMarks();
 
     const customSelectors = groups.filter((g) => g.category === 'ads').flatMap((g) => g.selectors);
     this.onCustomSelectors?.(customSelectors);
@@ -139,8 +135,8 @@ export class CosmeticEngine {
   private applyStyle(): void {
     const css = this.cssForGroups();
     if (!this.styleEl) {
+      // No id or extension-specific attribute: the style element is a generic page style.
       this.styleEl = document.createElement('style');
-      this.styleEl.id = STYLE_ID;
       (document.head ?? document.documentElement)?.appendChild(this.styleEl);
     }
     if (this.styleEl.textContent !== css) this.styleEl.textContent = css;
@@ -149,13 +145,6 @@ export class CosmeticEngine {
   private removeStyle(): void {
     this.styleEl?.remove();
     this.styleEl = null;
-  }
-
-  private clearMarks(): void {
-    if (!document.documentElement) return;
-    for (const el of document.querySelectorAll(`[${MARK_ATTR}]`)) {
-      el.removeAttribute(MARK_ATTR);
-    }
   }
 
   private schedule(delay: number): void {
@@ -187,8 +176,7 @@ export class CosmeticEngine {
         }
         for (const el of matches) {
           if (el === document.documentElement || el === document.body) continue;
-          if (el.hasAttribute(MARK_ATTR)) continue;
-          el.setAttribute(MARK_ATTR, '1');
+          // Hidden state is tracked in memory only, so no page-visible marker attribute is added.
           if (this.counted.has(el)) continue;
           this.counted.add(el);
           if (category === 'ads') ads += 1;

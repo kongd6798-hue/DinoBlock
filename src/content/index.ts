@@ -6,7 +6,7 @@ import { CosmeticEngine } from './cosmetic';
 import { applyDetectionResistance } from './detection';
 import { applyFingerprintProtection, applyGpcPreference } from './fingerprint';
 import { computeEffective, isYouTubeHost } from './state';
-import { YouTubeManager } from './youtube';
+import { YouTubeManager, applyYouTubeConfig } from './youtube';
 
 const FLUSH_DELAY_MS = 800;
 
@@ -83,8 +83,7 @@ async function main(): Promise<void> {
     applyGpcPreference(state.gpc);
     applyDetectionResistance(state.detectionResistance);
     if (isYouTube) {
-      const root = document.documentElement;
-      if (root) root.dataset.dinoblockYoutube = state.youtubeBlockRequests ? '1' : '0';
+      applyYouTubeConfig(state.youtubeBlockRequests);
       youtube.update(state.youtube, state.youtubeSkip);
     }
   };

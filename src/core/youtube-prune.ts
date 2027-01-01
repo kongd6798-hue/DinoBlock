@@ -4,7 +4,8 @@
  * YouTube delivers in-stream ads as metadata inside its own InnerTube JSON
  * (adPlacements, playerAds, adSlots, adBreakHeartbeatParams). Removing those
  * fields before the player reads them stops the ad from being scheduled at all.
- * Nothing here touches the video stream, the player UI, or normal video data.
+ * Nothing here touches the video stream, the player UI, outgoing request bodies,
+ * or normal video data.
  */
 
 export const YOUTUBE_AD_FIELDS = [
@@ -81,25 +82,6 @@ export function pruneYouTubeAdFields(value: unknown, depth = 0): boolean {
   }
 
   return changed;
-}
-
-const CONTEXT_RE = /"contentPlaybackContext":(\s*)\{(?!\s*\})/;
-
-/**
- * Tell InnerTube that a player request is an inline playback request without
- * ads. YouTube then returns no ad metadata and no 80%-of-ad fake buffering.
- * Returns null when the body is not a player request or is already marked.
- */
-export function addInlinePlaybackNoAd(body: string): string | null {
-  if (!body.includes('"contentPlaybackContext"')) return null;
-  if (body.includes('"isInlinePlaybackNoAd"')) return null;
-  if (!CONTEXT_RE.test(body)) return null;
-  return body.replace(CONTEXT_RE, '"contentPlaybackContext":$1{"isInlinePlaybackNoAd":true,');
-}
-
-/** Player requests that accept the contentPlaybackContext flag. */
-export function isYouTubePlayerRequestUrl(url: string): boolean {
-  return /\/youtubei\/v1\/(?:player|get_watch)(?:[/?#]|$)/.test(url);
 }
 
 /** InnerTube responses that can carry ad metadata or Shorts ad entries. */

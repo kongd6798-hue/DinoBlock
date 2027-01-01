@@ -6,15 +6,15 @@
  * fonts, screen metrics, or Privacy Sandbox APIs.
  *
  * It also installs navigator.globalPrivacyControl only when the user enables
- * the separate Global Privacy Control setting.
+ * the separate Global Privacy Control setting. State stays in memory, so no
+ * page-visible DOM marker is written.
  */
 
-const MARKER = 'dinoblockFingerprint';
 const EVENT = 'dinoblock:fingerprint';
-const GPC_MARKER = 'dinoblockGpc';
 const GPC_EVENT = 'dinoblock:gpc';
 
 let enabled = false;
+let gpcEnabled = false;
 let patched = false;
 let gpcPatched = false;
 let seed = 0;
@@ -116,13 +116,7 @@ function enable(): void {
 function installGpc(): void {
   if (gpcPatched) return;
   gpcPatched = true;
-  const readValue = (): boolean | undefined => {
-    try {
-      return document.documentElement?.dataset[GPC_MARKER] === '1' ? true : undefined;
-    } catch {
-      return undefined;
-    }
-  };
+  const readValue = (): boolean | undefined => (gpcEnabled ? true : undefined);
   const globals = globalThis as unknown as Record<string, { prototype?: object } | undefined>;
   const targets: object[] = [];
   for (const name of ['Navigator', 'WorkerNavigator']) {
@@ -149,12 +143,10 @@ window.addEventListener(EVENT, (event) => {
 
 window.addEventListener(GPC_EVENT, (event) => {
   const detail = (event as CustomEvent<{ enabled?: unknown }>).detail;
-  if (detail?.enabled === true) installGpc();
+  if (detail?.enabled === true) {
+    gpcEnabled = true;
+    installGpc();
+  } else {
+    gpcEnabled = false;
+  }
 });
-
-try {
-  if (document.documentElement?.dataset[MARKER] === '1') enable();
-  if (document.documentElement?.dataset[GPC_MARKER] === '1') installGpc();
-} catch {
-  // Ignore pages without a normal document element.
-}

@@ -31,13 +31,15 @@ DinoBlock is an independent Manifest V3 extension in the DinoLinux project famil
 
 - On by default. A packaged MAIN-world script reports normal visible size, style, and rectangles for hidden elements that match known adblock-detection bait selectors (for example `.adsbox`, `.ad-banner`, `.ad-slot`, `.ad-unit`, `.adbox-300x250`, `.adbox-468x60`, `.pub_300x250`, `#ad-banner`, and `ins.adsbygoogle`). Ads stay hidden by CSS, and normal page elements keep their real values.
 - Covers common bait checks only. It is not a general anti-detection tool and does not promise adblock invisibility. It can be turned off globally or with a per-site `detectionResistance` exception.
+- Keeps state in memory and writes no extension-named DOM attributes or globals. DinoBlock does not write branded style ids, `data-dinoblock-hidden` markers, or `window.__dinoblock*` flags into pages.
 
 ## YouTube protection
 
 - Blocks known YouTube ad requests, including `ads.youtube.com`, `/api/stats/delayplay`, `/youtubei/v1/player/ad_break`, `googletagservices.com`, and `2mdn.net`, when YouTube is the page.
 - Removes YouTube ad metadata (`adPlacements`, `playerAds`, `adSlots`, `adBreakHeartbeatParams`) from inline player data, parsed JSON, and fetched or XHR InnerTube responses before the player reads it. Shorts ad entries in reel sequences are removed too.
-- Marks outgoing InnerTube player requests with `isInlinePlaybackNoAd: true`, so YouTube does not schedule an ad or the fake buffering delay.
+- Does not modify outgoing player request bodies. The `isInlinePlaybackNoAd` request flag was removed in 1.7.0 because live checks linked it to invalid stream URLs and playback errors.
 - This page script is active only while the "Block YouTube ad requests" setting is on and never touches video streams or normal video data.
+- Does not hide, dismiss, or bypass YouTube's own adblock warnings or access restrictions. If playback is restricted, use the YouTube site exception or turn off YouTube protection.
 - Hides homepage, sidebar, in-feed, Shorts, masthead, and player ad slots and overlays, including `.ytp-ad-player-overlay-instream-info`, `.ytp-ad-overlay-slot`, and `.ytp-ad-module`.
 - Clicks YouTube's own Skip Ad and overlay close buttons when they appear.
  - DinoBlock never changes the playback speed or mute state, so a late ad cannot stall normal playback. It never seeks inside a video or reloads the player.
@@ -45,7 +47,7 @@ DinoBlock is an independent Manifest V3 extension in the DinoLinux project famil
 
 ## Cookies and distractions
 
-- Automatic rejection of optional cookies where a clear reject control exists. Covers more consent manager containers and buttons, open shadow roots, and multilingual reject labels.
+- Automatic rejection of optional cookies where a clear reject control exists. Covers more consent manager containers and buttons, consent containers inside open shadow roots, open shadow roots of containers, and multilingual reject labels.
 - Never clicks Accept on optional cookie banners.
 - Optional consent manager script blocking (off by default). It does not give consent and can hide a site's consent choices.
 - Hides newsletter popups, promotional overlays, exit-intent popups, social widgets, and custom notification prompts.

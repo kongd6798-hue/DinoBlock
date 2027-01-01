@@ -56,6 +56,7 @@ const server = http.createServer((req, res) => {
     <div class="ad-unit">ad</div>
     <div class="cookie-banner"><button id="cookie-accept" type="button">Accept all</button><button id="cookie-reject" type="button">Reject all</button></div>
     <div id="usercentrics-root" style="position:fixed;left:0;top:0;width:320px;height:120px"></div>
+    <div id="shadow-consent-host" style="position:fixed;left:340px;top:0;width:320px;height:120px"></div>
     <script>
       document.getElementById('cookie-reject').addEventListener('click', (event) => {
         event.currentTarget.dataset.clicked = 'true';
@@ -67,6 +68,12 @@ const server = http.createServer((req, res) => {
       const shadowRoot = shadowHost.attachShadow({ mode: 'open' });
       shadowRoot.innerHTML = '<button id="uc-deny-all-button" data-testid="uc-deny-all-button" type="button">Alle ablehnen</button>';
       shadowRoot.querySelector('button').addEventListener('click', (event) => {
+        event.currentTarget.dataset.clicked = 'true';
+      });
+      const nestedHost = document.getElementById('shadow-consent-host');
+      const nestedShadow = nestedHost.attachShadow({ mode: 'open' });
+      nestedShadow.innerHTML = '<div id="cc-main" style="width:320px;height:120px"><button type="button">Reject all</button></div>';
+      nestedShadow.querySelector('button').addEventListener('click', (event) => {
         event.currentTarget.dataset.clicked = 'true';
       });
       setTimeout(() => {
@@ -131,7 +138,11 @@ const cookieRejected = await page.evaluate(() => {
   const bannerAccept = document.getElementById('cookie-accept')?.dataset.clicked === 'true';
   const shadow = document.getElementById('usercentrics-root')?.shadowRoot;
   const shadowReject = shadow?.querySelector('button')?.dataset.clicked === 'true';
-  return bannerReject && !bannerAccept && Boolean(shadowReject);
+  const nestedReject =
+    document
+      .getElementById('shadow-consent-host')
+      ?.shadowRoot?.querySelector('#cc-main button')?.dataset.clicked === 'true';
+  return bannerReject && !bannerAccept && Boolean(shadowReject) && Boolean(nestedReject);
 });
 const hidden = await page.evaluate(() => {
   const realSelectors = ['.video-ad-container', '.sticky-ad-container', '.affiliate-ad'];
@@ -139,13 +150,17 @@ const hidden = await page.evaluate(() => {
     const node = document.querySelector(selector);
     return Boolean(node && getComputedStyle(node).display === 'none');
   });
-  const css = document.getElementById('dinoblock-cosmetic-style')?.textContent ?? '';
   const baitSelectors = ['.ad-banner', '.adsbox', '.ad-slot', '.ad-unit'];
-  const baitCssHidden = baitSelectors.every((selector) => css.includes(`${selector}{display:none!important}`));
-  const baitMarked = baitSelectors.every(
-    (selector) => document.querySelector(selector)?.hasAttribute('data-dinoblock-hidden') === true,
+  const baitCssHidden = baitSelectors.every((selector) =>
+    [...document.styleSheets].some((sheet) => {
+      try {
+        return [...sheet.cssRules].some((rule) => rule.selectorText === selector);
+      } catch {
+        return false;
+      }
+    }),
   );
-  return realHidden && baitCssHidden && baitMarked;
+  return realHidden && baitCssHidden;
 });
 const detectionOn = await page.evaluate(() => {
   const selectors = ['.ad-banner', '.adsbox', '.ad-slot', '.ad-unit'];
@@ -167,9 +182,15 @@ const detectionOn = await page.evaluate(() => {
     );
   });
 });
-const detectionScriptRan = await page.evaluate(() =>
-  document.documentElement?.dataset.dinoblockDetection === '1',
-);
+const detectionScriptRan = await page.evaluate(() => {
+  const root = document.documentElement;
+  const noDomArtifacts =
+    root.getAttribute('data-dinoblock-detection') === null &&
+    document.getElementById('dinoblock-cosmetic-style') === null &&
+    document.querySelector('[data-dinoblock-hidden], [id*="dinoblock" i]') === null;
+  const noGlobals = !('__dinoblockYoutubePage' in window) && !('__dinoblockPopupGuard' in window);
+  return noDomArtifacts && noGlobals;
+});
 
 const beforeFingerprint = await page.evaluate(() => {
   const canvas = document.createElement('canvas');
@@ -295,7 +316,6 @@ const detectionOff = await detectionOffPage.evaluate(() => {
   const node = document.querySelector('.adsbox');
   return Boolean(
     node &&
-      document.documentElement?.dataset.dinoblockDetection !== '1' &&
       getComputedStyle(node).display === 'none' &&
       node.offsetHeight === 0,
   );

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.0
+
+Detection and fingerprinting cleanup, YouTube playback compatibility fix, and broader consent dialog discovery. No new bundled network rules; bundled rules stay at 410.
+
+- Removed extension-named page artifacts. DinoBlock no longer writes `data-dinoblock-detection`, `data-dinoblock-fingerprint`, `data-dinoblock-gpc`, or `data-dinoblock-youtube` attributes, the `dinoblock-cosmetic-style` style id, or `data-dinoblock-hidden` attributes on hidden ad elements. The cosmetic engine now tracks hidden elements in memory, and its style element has no extension-specific id.
+- Removed extension-named page globals. The YouTube page script no longer sets `window.__dinoblockYoutubePage` or a `__dinoblockPatched` property on XHR objects (it uses a `WeakSet`), and the shortener popup guard no longer sets `window.__dinoblockPopupGuard`. Page-world settings are sent through custom events and kept in memory.
+- Removed the `isInlinePlaybackNoAd` player-request flag from the YouTube page script. Live checks in 1.5.0 linked that flag to invalid stream URLs (bogus `expire` values, HTTP 403), fake buffering, and "Something went wrong" playback errors (3 of 3 active-window runs with the flag, 0 of 7 without it). DinoBlock now only prunes ad metadata from player responses and Shorts ad entries. Outgoing fetch and XHR request bodies are left unchanged. This fixes an extension-caused playback failure; it does not bypass YouTube's own adblock warnings or access restrictions.
+- Extended consent dialog discovery to open shadow roots: consent containers inside open shadow roots are now found, in addition to reject buttons inside shadow roots of containers already in the document. The walk is bounded to three levels and 3,000 elements.
+- Updated tests: unit tests check that player request bodies stay unchanged; E2E checks that hidden ad elements are hidden by page CSS with no extension-named DOM attributes, globals, or style id, and that a consent container inside an open shadow root is rejected. The E2E matrix now checks that YouTube player request bodies contain no `isInlinePlaybackNoAd` flag.
+- Updated README, FEATURES, TESTING, LIMITATIONS, and ARCHITECTURE.
+- Verified in Playwright Chromium 161: `npm run test:all` passes (typecheck, 52 unit tests, build, E2E matrix including live Update Manager). Live YouTube playback in branded Google Chrome was not re-run for this change; it remains NOT TESTED in branded Chrome and is listed as a required check in TESTING.md.
+
 ## 1.6.0
 
 Advanced privacy controls and adblock-detection resistance. No new bundled network rules; bundled rules stay at 410.

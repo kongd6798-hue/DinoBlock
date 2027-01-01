@@ -113,6 +113,35 @@ function labelFor(el: Element): string[] {
   return labels.map((value) => value.replace(/\s+/g, ' ').trim()).filter(Boolean);
 }
 
+/**
+ * Collect the document and open shadow roots inside it. Consent banners built as web components
+ * place their container in a shadow root, where document.querySelectorAll cannot reach it.
+ */
+function consentScopes(root: Document): ParentNode[] {
+  const scopes: ParentNode[] = [root];
+  const queue: Array<{ node: ParentNode; depth: number }> = [{ node: root, depth: 0 }];
+  let visited = 0;
+  while (queue.length > 0 && scopes.length < 50) {
+    const current = queue.shift();
+    if (!current) break;
+    let elements: NodeListOf<Element>;
+    try {
+      elements = current.node.querySelectorAll('*');
+    } catch {
+      continue;
+    }
+    for (const el of elements) {
+      visited += 1;
+      if (visited > 3000) return scopes;
+      const shadow = el.shadowRoot;
+      if (!shadow || current.depth >= 3) continue;
+      scopes.push(shadow);
+      queue.push({ node: shadow, depth: current.depth + 1 });
+    }
+  }
+  return scopes;
+}
+
 export class CookieManager {
   private mode: CookieMode = 'disabled';
   private timer: number | null = null;
@@ -139,25 +168,30 @@ export class CookieManager {
     if (this.mode !== 'auto' || document.hidden || !document.documentElement) return;
     if (this.clicks >= MAX_CLICKS_PER_PAGE) return;
 
-    const containers = queryAllSafe(document, COOKIE_CONTAINER_SELECTORS);
-    for (const container of containers) {
-      if (this.handledContainers.has(container) || !isVisible(container)) continue;
+    const seenContainers = new Set<Element>();
+    for (const scope of consentScopes(document)) {
+      const containers = queryAllSafe(scope, COOKIE_CONTAINER_SELECTORS);
+      for (const container of containers) {
+        if (seenContainers.has(container)) continue;
+        seenContainers.add(container);
+        if (this.handledContainers.has(container) || !isVisible(container)) continue;
 
-      const button = this.findRejectButton(container);
-      if (!button) continue;
+        const button = this.findRejectButton(container);
+        if (!button) continue;
 
-      this.handledContainers.add(container);
-      this.handledButtons.add(button);
-      try {
-        (button as HTMLElement).click();
-      } catch {
-        continue;
+        this.handledContainers.add(container);
+        this.handledButtons.add(button);
+        try {
+          (button as HTMLElement).click();
+        } catch {
+          continue;
+        }
+        this.clicks += 1;
+        this.onEvent({ cookies: 1 });
+        // Some consent tools show a second layer after the first rejection.
+        this.schedule(700);
+        return;
       }
-      this.clicks += 1;
-      this.onEvent({ cookies: 1 });
-      // Some consent tools show a second layer after the first rejection.
-      this.schedule(700);
-      break;
     }
   }
 
