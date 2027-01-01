@@ -164,7 +164,32 @@ These checks confirm page loading and absence of page-level script errors. They 
 
 DinoBlock 1.6.0 and earlier added a packaged MAIN-world script that removes YouTube ad metadata from player responses, and 1.5.0/1.6.0 also marked outgoing player requests with `isInlinePlaybackNoAd`. DinoBlock 1.7.0 removes that request flag because the 1.5.0 live checks below linked it to invalid stream URLs and "Something went wrong" playback errors. The automated matrix tests metadata pruning and unchanged request bodies on a synthetic YouTube player page.
 
-NOT TESTED: live YouTube playback with DinoBlock 1.7.0 in branded Google Chrome after the request-flag removal. Before publishing a 1.7.0 release, repeat the headed Chrome 159 check below with default settings, YouTube allowlisted, and other extensions disabled, and record playback results for initial playback, seeking, subtitles, playlists, Shorts, and multiple consecutive videos.
+### Live check in branded Google Chrome 159 with DinoBlock 1.7.0 (2027-01-01)
+
+Setup: Google Chrome 159.0.8154.113 for Windows, headed window, temporary empty profile, no other extensions, unpacked `dist/` 1.7.0 loaded with CDP `Extensions.loadUnpacked`. Chrome ran with `--autoplay-policy=no-user-gesture-required` and a remote debugging port. The YouTube consent dialog was rejected with the "Rifiuta tutto" button before each playback check. UI and captions were in Italian. Tests were run on one computer and one network on 2027-01-01. Three full runs were performed.
+
+Default settings (extension enabled; YouTube ad requests, ad slot hiding, and auto-skip on):
+
+- Initial playback on `https://www.youtube.com/watch?v=aircAruvnKk`: PASS in 3 of 3 runs. `readyState` 4, duration 1120 s, playback rate 1, not muted, no error element and no "Something went wrong" text. In run 1 `currentTime` advanced from 8.43 s to 14.44 s in 6 s.
+- Seeking: PASS in 3 of 3 runs. A seek to about 61.6 s landed at 63.96 s and then advanced to 67.97 s in 4 s, with no play error.
+- Subtitles: PASS in 3 of 3 runs. The captions button had `aria-pressed="true"` and caption text appeared (for example an Italian caption segment for the tested video).
+- Playlist (`PLZHQObOWTQDNU6R1_67000Dx_ZCJB-3pi`, 10 items): PASS in 3 of 3 runs. The playlist panel loaded, the first video advanced (for example 8.84 s to 13.86 s in 5 s), the Next button loaded `IHZwWFHWa-w` (index 2), and that second video advanced (1.71 s to 5.72 s in 4 s). This also covers two consecutive videos.
+- Shorts: page load PASS in 3 of 3 runs; next short loads PASS in 3 of 3 runs. Short playback advances PASS in 2 of 3 runs (run 1: 3.96 s to 8.98 s; run 3 passed). In run 2 the sampled `currentTime` went from 4.47 s to 0.24 s while the video was not paused, with no ad UI and no error. That is consistent with a short video looping back to the start near its end (the sampled short was about 9 s long). The check is marked PARTIAL for run 2 because one before/after sample cannot tell a loop from a restart.
+- Ad UI samples with default settings: no `ad-showing` class, ad overlay, or visible Skip button appeared in 14 samples (about 7 s) after initial playback start and 8 samples (about 4 s) on the playlist video, in all three runs. This is an observation for those sample windows only. It does not prove that no ad can ever be scheduled.
+- Media responses: some `googlevideo.com/videoplayback` requests returned HTTP 403 with out-of-range `expire` values (for example `4422440570`) and `itag=18`, and one request was aborted. Playback still advanced with no visible error. A separate baseline run on the same watch URL with a fresh profile and no extension loaded also recorded 12 such media events (6 HTTP 403 and 6 DNS failures) with out-of-range `expire` values while the video played normally from 6.67 s to 18.68 s. In this environment those responses are not specific to DinoBlock.
+- No YouTube adblock warning page or access-restriction message was shown in these runs.
+
+YouTube site exception (`youtube.com` with protection disabled):
+
+- Video ready PASS in 3 of 3 runs; playback advances PASS in 3 of 3 runs (run 1: 12.19 s to 18.20 s in 6 s).
+- Ads appeared while allowlisted and playing: `adShowing` was true with 1 ad overlay and 1 visible Skip button in the sampled window. This confirms that normal YouTube ad delivery resumes when the site exception is active.
+
+Limits of this live check:
+
+- Mid-roll ads after a longer watch period, live streams, embedded players, fullscreen controls, playback quality switching, captions in other languages, and more than two consecutive playlist videos were NOT TESTED.
+- The Shorts loop case in run 2 is a measurement limit of the before/after check, not a confirmed playback failure.
+- The test used a fresh profile with no account signed in and a temporary local network state. Signed-in playback and other regions were NOT TESTED.
+- These results do not cover YouTube's own adblock warning screens because they did not appear during these runs.
 
 Live checks in branded Google Chrome 159 (headed window, unpacked `dist/` loaded with CDP `Extensions.loadUnpacked`, temporary profile) on `https://www.youtube.com/watch?v=aircAruvnKk`:
 
@@ -192,7 +217,7 @@ Findings from reviewing the v1.6.0 code. Statuses use PASS, FAIL, PARTIAL, NOT R
 | Patched native function identity | `getComputedStyle`, `getBoundingClientRect`, canvas/audio readbacks, JSON.parse, fetch, XHR, `window.open` are replaced while a feature is active | page-world scripts | Not changed; DinoBlock does not spoof native function identity | PARTIAL (documented limitation) |
 | Cosmetic CSS hiding and blocked requests | `display:none!important` rules and blocked network requests are observable without page-world patches | cosmetic engine and DNR rules | Not changed; hiding and blocking are the product's function | UNSUPPORTED (inherent) |
 | YouTube access warnings | YouTube decides access and shows its own adblock warning | YouTube server-side | Not hidden or bypassed; site exception documented | UNSUPPORTED (do not circumvent) |
-| YouTube playback errors | `isInlinePlaybackNoAd` request flag caused invalid stream URLs and "Something went wrong" | `content/youtube-page.ts`, `core/youtube-prune.ts` | Flag removed; request bodies left unchanged | FIXED on synthetic page; NOT TESTED on live branded Chrome in 1.7.0 |
+| YouTube playback errors | `isInlinePlaybackNoAd` request flag caused invalid stream URLs and "Something went wrong" | `content/youtube-page.ts`, `core/youtube-prune.ts` | Flag removed; request bodies left unchanged | FIXED (synthetic page and live branded Chrome 159; see live check above) |
 | Consent banners in open shadow roots | Container discovery only scanned `document`, not open shadow roots | `content/cookies.ts` | Bounded open shadow-root scan added | FIXED (E2E shadow container check passes) |
 | False positives on normal pages | Cosmetic selectors are specific; no generic modal or role dialog selectors | `filtering/selectors.ts` | Audited, no change | NOT REPRODUCED in review |
 
